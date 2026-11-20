@@ -5,3 +5,7 @@ generate-ict-enc.js
 generate-download-enc.js
 generate-ict-plans-enc.js
 assets/edu/*.zip
+
+# Large local student videos are kept on this Mac and are not published to GitHub Pages.
+students/2026_A/课后作业/
+students/2026_A/课堂展示/

@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>卡通线虫移动 · MLP 演示</title>
+<style>
+  /* === 莫兰蒂绿色系主题变量 === */
+  :root {
+    --bg1: #ECEFE6;       /* 背景渐变起点 */
+    --bg2: #DDE3D4;       /* 背景渐变终点 */
+    --panel: #F5F7F1;     /* 面板 */
+    --panel-line: #C8D2BE;/* 分割线/边框 */
+    --ink: #4A5A44;       /* 主文字 */
+    --ink-soft: #7A8A72;  /* 次级文字 */
+    --mori: #8FA689;      /* 主莫兰蒂绿 */
+    --mori-deep: #6B8465; /* 深莫兰蒂绿 */
+    --mori-light: #B8C9B0;/* 浅莫兰蒂绿 */
+    --mori-mist: #D4DED0; /* 薄雾绿 */
+    --clay: #B8A89A;      /* 莫兰蒂棕（替代蓝/橙） */
+    --clay-deep: #8E7F6E;
+    --rose: #B87C7C;      /* 莫兰蒂红 */
+    --lavender: #9B93AA;  /* 莫兰蒂紫 */
+    --butter: #D4C48A;    /* 莫兰蒂黄（激活） */
+    --shadow: rgba(74,90,68,.10);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 100%);
+    color: var(--ink); min-height: 100vh;
+  }
+  h1 {
+    text-align: center; margin: 4px 0 2px; font-size: 22px;
+    color: var(--mori-deep); letter-spacing: 1px;
+  }
+  .subtitle {
+    text-align: center; margin-bottom: 14px; font-size: 13px; color: var(--ink-soft);
+  }
+  .layout {
+    display: grid; gap: 14px;
+    grid-template-columns: 1.1fr 1fr;
+    max-width: 1200px; margin: 0 auto;
+  }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border-radius: 12px; padding: 14px 16px;
+    box-shadow: 0 2px 10px var(--shadow);
+    border: 1px solid var(--panel-line);
+  }
+  .panel h2 {
+    margin: 0 0 10px; font-size: 15px; color: var(--mori-deep);
+    border-bottom: 2px solid var(--mori-mist); padding-bottom: 6px;
+  }
+
+  /* ====== 线虫区域 ====== */
+  .worm-stage {
+    position: relative; height: 200px;
+    background: linear-gradient(var(--mori-mist), #C8D5BE);
+    border-radius: 10px; overflow: hidden;
+    border: 2px solid var(--mori-light);
+  }
+  .worm-stage::before {
+    content: "泥土表面 · 线虫栖息地";
+    position: absolute; top: 6px; left: 10px; font-size: 11px; color: var(--mori-deep);
+    letter-spacing: 1px; opacity: .7;
+  }
+  .touch-bar {
+    position: absolute; top: 0; bottom: 0; width: 28px;
+    background: repeating-linear-gradient(45deg, rgba(184,124,124,.25) 0 6px, transparent 6px 12px);
+    transition: background .2s, box-shadow .2s;
+  }
+  .touch-bar.left  { left: 0;  border-right: 2px dashed rgba(184,124,124,.55); }
+  .touch-bar.right { right: 0; border-left:  2px dashed rgba(184,124,124,.55); }
+  .touch-bar.active {
+    background: repeating-linear-gradient(45deg, rgba(184,124,124,.85) 0 6px, rgba(210,170,170,.8) 6px 12px);
+    box-shadow: 0 0 20px rgba(184,124,124,.55);
+  }
+  .touch-label {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    font-size: 11px; font-weight: bold; color: var(--rose); writing-mode: vertical-rl;
+    padding: 4px 2px;
+  }
+  .touch-label.left  { left: 4px;  }
+  .touch-label.right { right: 4px; }
+
+  .worm-wrap {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    left: 50%;
+    transition: left .4s ease-in-out;
+    width: 130px; height: 60px;
+  }
+  .status-row {
+    display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center;
+  }
+  .pill {
+    padding: 3px 10px; border-radius: 20px; font-size: 12px;
+    background: var(--mori-mist); color: var(--ink); font-weight: 600;
+  }
+  .pill.red   { background: #E8D4D4; color: var(--rose); }
+  .pill.green { background: #D4E0CC; color: var(--mori-deep); }
+  .pill.blue  { background: #D4DCE0; color: #5F7A8C; }
+  .pill.orange{ background: #E5D8C4; color: var(--clay-deep); }
+
+  /* ====== 按钮区 ====== */
+  .btn-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px;
+  }
+  button {
+    border: 1px solid transparent; cursor: pointer; font-size: 13px; font-weight: 600;
+    padding: 10px 6px; border-radius: 8px; color: #fff;
+    transition: transform .1s, box-shadow .2s, filter .2s;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: scale(.97); }
+  button.active { outline: 3px solid var(--mori-deep); outline-offset: 1px; }
+  .btn-00 { background: var(--clay); }
+  .btn-10 { background: var(--mori); }
+  .btn-01 { background: var(--clay-deep); }
+  .btn-11 { background: var(--lavender); }
+
+  .toggle-row {
+    display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap;
+  }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    font-size: 13px; user-select: none; color: var(--ink);
+  }
+  .toggle input { width: 16px; height: 16px; accent-color: var(--mori-deep); }
+
+  /* ====== 神经网络图 ====== */
+  .net-wrap { width: 100%; height: 340px; }
+  .node circle {
+    stroke: var(--mori-deep); stroke-width: 2; fill: var(--panel); transition: fill .2s;
+  }
+  .node text {
+    font-size: 12px; fill: var(--ink); font-weight: bold; text-anchor: middle;
+    dominant-baseline: middle;
+  }
+  .node .val { font-size: 10px; fill: var(--rose); }
+  .node.active circle { fill: var(--butter); stroke: var(--clay-deep); }
+  .node.inactive circle { fill: var(--mori-mist); stroke-dasharray: 4 3; stroke: var(--ink-soft); }
+  .node .bias { font-size: 10px; fill: var(--ink-soft); font-weight: normal; }
+  .conn { stroke: var(--panel-line); stroke-width: 2; transition: stroke .2s, stroke-width .2s; }
+  .conn.exc { stroke: var(--mori-deep); stroke-width: 2.5; }
+  .conn.inh { stroke: var(--rose); stroke-width: 2.5; stroke-dasharray: 6 4; }
+  .conn-label { font-size: 11px; fill: var(--ink); font-weight: 600; }
+  .threshold {
+    font-size: 11px; fill: var(--lavender); font-weight: 600;
+  }
+
+  /* ====== 计算过程 ====== */
+  .calc-box {
+    background: #EEF1E9; border: 1px solid var(--panel-line); border-radius: 8px;
+    padding: 10px 12px; font-family: "Consolas", "Menlo", monospace;
+    font-size: 12.5px; line-height: 1.7; margin-top: 6px;
+    max-height: 260px; overflow-y: auto; color: var(--ink);
+  }
+  .calc-box .step { margin: 2px 0; padding-left: 6px; border-left: 3px solid transparent; }
+  .calc-box .step.s1 { border-left-color: var(--mori-light); }
+  .calc-box .step.s2 { border-left-color: var(--lavender); }
+  .calc-box .step.s3 { border-left-color: var(--mori-deep); }
+  .calc-box .step.s4 { border-left-color: var(--clay-deep); }
+  .calc-box .ans { color: var(--rose); font-weight: bold; }
+
+  .legend {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 11.5px; color: var(--ink-soft);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend .dot { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<h1>🐛 卡通线虫移动 · 多层感知机（MLP）演示</h1>
+<p class="subtitle">2 输入 x₁/x₂（左/右触碰） → 2 隐藏神经元 h₁/h₂ → 1 输出神经元 y &nbsp;|&nbsp; 阈值激活函数</p>
+
+<div class="layout">
+
+  <!-- ============ 左列 ============ -->
+  <div>
+    <!-- 线虫舞台 -->
+    <div class="panel">
+      <h2>🌱 线虫行为观察</h2>
+      <div class="worm-stage" id="stage">
+        <div class="touch-bar left"  id="barL">
+          <span class="touch-label left">左端触碰 x₁</span>
+        </div>
+        <div class="touch-bar right" id="barR">
+          <span class="touch-label right">右端触碰 x₂</span>
+        </div>
+        <div class="worm-wrap" id="wormWrap">
+          <!-- SVG 线虫（身体段统一大小 · 莫兰蒂绿系） -->
+          <svg viewBox="0 0 130 60" width="130" height="60">
+            <!-- 身体节（4 段等大等距，稍作明度递进） -->
+            <g id="wormBody">
+              <ellipse cx="96" cy="30" rx="13" ry="12" fill="#A8B89E" stroke="#6B8465" stroke-width="1.5"/>
+              <ellipse cx="76" cy="30" rx="13" ry="12" fill="#B6C5AD" stroke="#6B8465" stroke-width="1.5"/>
+              <ellipse cx="56" cy="30" rx="13" ry="12" fill="#C2D0BA" stroke="#6B8465" stroke-width="1.5"/>
+              <ellipse cx="36" cy="30" rx="13" ry="12" fill="#CDDBC6" stroke="#6B8465" stroke-width="1.5"/>
+            </g>
+            <!-- 头 -->
+            <g id="wormHead">
+              <circle cx="18" cy="30" r="12" fill="#D4DDC8" stroke="#6B8465" stroke-width="1.5"/>
+              <!-- 眼睛 -->
+              <circle cx="13" cy="26" r="2.2" fill="#fff"/>
+              <circle cx="24" cy="26" r="2.2" fill="#fff"/>
+              <circle cx="13" cy="26" r="1.1" fill="#4A5A44"/>
+              <circle cx="24" cy="26" r="1.1" fill="#4A5A44"/>
+              <!-- 微笑 -->
+              <path d="M 13 33 Q 18 37 23 33" stroke="#6B8465" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="status-row" id="statusRow">
+        <span class="pill" id="pX1">x₁ = 0</span>
+        <span class="pill" id="pX2">x₂ = 0</span>
+        <span class="pill blue" id="pH1">h₁ = 0</span>
+        <span class="pill blue" id="pH2">h₂ = 0</span>
+        <span class="pill orange" id="pY">y = 0 (静止)</span>
+      </div>
+
+      <div class="btn-grid">
+        <button class="btn-00" id="btn00">无触碰 (0, 0)</button>
+        <button class="btn-10" id="btn10">仅触碰左端 (1, 0)</button>
+        <button class="btn-01" id="btn01">仅触碰右端 (0, 1)</button>
+        <button class="btn-11" id="btn11">同时触碰两端 (1, 1)</button>
+      </div>
+
+      <div class="toggle-row">
+        <label class="toggle"><input type="checkbox" id="toggleH1" checked> 隐藏神经元 h₁ 启用</label>
+        <label class="toggle"><input type="checkbox" id="toggleH2" checked> 隐藏神经元 h₂ 启用</label>
+      </div>
+    </div>
+
+    <!-- 计算过程 -->
+    <div class="panel" style="margin-top:14px">
+      <h2>🧮 逐步计算过程</h2>
+      <div class="calc-box" id="calcBox"></div>
+      <div class="legend">
+        <span><i class="dot" style="background:#3498db"></i> 输入层</span>
+        <span><i class="dot" style="background:#9b59b6"></i> 加权求和</span>
+        <span><i class="dot" style="background:#27ae60"></i> 阈值激活</span>
+        <span><i class="dot" style="background:#e67e22"></i> 输出/方向</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 右列：神经网络图 ============ -->
+  <div>
+    <div class="panel">
+      <h2>🧠 神经网络连接图</h2>
+      <svg class="net-wrap" id="net" viewBox="0 0 420 340">
+        <!-- 连接层（先画） -->
+        <g id="connections"></g>
+        <!-- 节点 -->
+        <g id="nodes"></g>
+        <!-- 标题标签 -->
+        <text x="60"  y="25" text-anchor="middle" fill="#7f8c8d" font-size="13" font-weight="bold">输入层</text>
+        <text x="210" y="25" text-anchor="middle" fill="#7f8c8d" font-size="13" font-weight="bold">隐藏层</text>
+        <text x="360" y="25" text-anchor="middle" fill="#7f8c8d" font-size="13" font-weight="bold">输出层</text>
+      </svg>
+
+      <div class="legend">
+        <span><i class="dot" style="background:#27ae60"></i> 兴奋性权重 (正)</span>
+        <span><i class="dot" style="background:#c0392b; stroke-dasharray:3 2; height:2px"></i> 抑制性权重 (负)</span>
+        <span>🟡 激活中 &nbsp; ⚪ 未激活 &nbsp; 🚫 已关闭</span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>📘 规则说明</h2>
+      <div style="font-size:12.5px; line-height:1.8; color:#34495e">
+        <p>• <b>阈值函数 step(z)</b>：若 z ≥ θ 则输出 1，否则输出 0。</p>
+        <p>• <b>隐藏神经元 h₁</b>：当 x₁ - x₂ ≥ 0.5 时激活 → 表示"左端有触碰而右端没有"。</p>
+        <p>• <b>隐藏神经元 h₂</b>：当 x₂ - x₁ ≥ 0.5 时激活 → 表示"右端有触碰而左端没有"。</p>
+        <p>• <b>输出 y</b>：当 h₁ + h₂ ≥ 0.5 时激活 → 有触碰（但两端同时触碰时 h₁、h₂ 都不激活，y=0，虫子认为是"被夹住"而静止）。</p>
+        <p>• <b>方向规则</b>：h₁ 激活 → 向右逃离；h₂ 激活 → 向左逃离；都不激活 → 静止。</p>
+        <p style="color:#c0392b">✦ 这就是用 MLP 实现异或（XOR）行为的经典例子！</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =============================================================
+   多层感知机参数（阈值激活）
+   h₁ = step(1·x₁ + (-1)·x₂ + 0  −  0.5)
+   h₂ = step((-1)·x₁ + 1·x₂ + 0  −  0.5)
+   y  = step(1·h₁ + 1·h₂ + 0 −  0.5)
+   ============================================================= */
+const W = {
+  h1: { x1:  1, x2: -1, b: 0, th: 0.5 },
+  h2: { x1: -1, x2:  1, b: 0, th: 0.5 },
+  y:  { h1:  1, h2:  1, b: 0, th: 0.5 }
+};
+
+function step(z, th) { return z >= th ? 1 : 0; }
+
+/* ========= 网络坐标 ========= */
+const pos = {
+  x1: { cx: 60,  cy: 110, r: 26 },
+  x2: { cx: 60,  cy: 240, r: 26 },
+  h1: { cx: 210, cy: 95,  r: 28 },
+  h2: { cx: 210, cy: 245, r: 28 },
+  y:  { cx: 360, cy: 170, r: 30 }
+};
+
+/* ========= 绘制神经网络 ========= */
+const svgNS = "http://www.w3.org/2000/svg";
+const connG = document.getElementById("connections");
+const nodesG = document.getElementById("nodes");
+
+function line(x1,y1,x2,y2,cls,label,offX,offY) {
+  const l = document.createElementNS(svgNS, "line");
+  l.setAttribute("x1", x1); l.setAttribute("y1", y1);
+  l.setAttribute("x2", x2); l.setAttribute("y2", y2);
+  l.setAttribute("class", cls);
+  connG.appendChild(l);
+  if (label) {
+    const t = document.createElementNS(svgNS, "text");
+    const mx = (x1+x2)/2 + (offX||0);
+    const my = (y1+y2)/2 + (offY||0);
+    t.setAttribute("x", mx); t.setAttribute("y", my);
+    t.setAttribute("class", "conn-label");
+    t.setAttribute("text-anchor", "middle");
+    t.setAttribute("dominant-baseline", "middle");
+    t.textContent = label;
+    connG.appendChild(t);
+  }
+}
+function drawNode(id, cx, cy, r, label, bias, th, value, isOn) {
+  const g = document.createElementNS(svgNS, "g");
+  g.setAttribute("class", "node" + (isOn ? " active" : (isOn === false ? " inactive" : "")));
+  g.id = "n_" + id;
+  const c = document.createElementNS(svgNS, "circle");
+  c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", r);
+  g.appendChild(c);
+  const t1 = document.createElementNS(svgNS, "text");
+  t1.setAttribute("x", cx); t1.setAttribute("y", cy - 6);
+  t1.textContent = label; g.appendChild(t1);
+  const t2 = document.createElementNS(svgNS, "text");
+  t2.setAttribute("x", cx); t2.setAttribute("y", cy + 8);
+  t2.setAttribute("class", "val");
+  t2.textContent = value; g.appendChild(t2);
+  if (bias !== undefined || th !== undefined) {
+    const t3 = document.createElementNS(svgNS, "text");
+    t3.setAttribute("x", cx); t3.setAttribute("y", cy + r + 14);
+    t3.setAttribute("class", "threshold");
+    let s = "";
+    if (bias !== undefined && bias !== 0) s += "b=" + bias + " ";
+    if (th !== undefined) s += "θ=" + th;
+    t3.textContent = s.trim();
+    g.appendChild(t3);
+  }
+  nodesG.appendChild(g);
+}
+
+function buildNet() {
+  connG.innerHTML = ""; nodesG.innerHTML = "";
+  // 连接
+  const pr = pos;
+  // x1 -> h1 (1) 兴奋
+  line(pr.x1.cx+pr.x1.r, pr.x1.cy, pr.h1.cx-pr.h1.r, pr.h1.cy,
+       "conn exc", "w=+1", -8, -6);
+  // x1 -> h2 (-1) 抑制
+  line(pr.x1.cx+pr.x1.r, pr.x1.cy, pr.h2.cx-pr.h2.r, pr.h2.cy,
+       "conn inh", "w=−1", -8, 6);
+  // x2 -> h1 (-1) 抑制
+  line(pr.x2.cx+pr.x2.r, pr.x2.cy, pr.h1.cx-pr.h1.r, pr.h1.cy,
+       "conn inh", "w=−1", 8, 6);
+  // x2 -> h2 (1) 兴奋
+  line(pr.x2.cx+pr.x2.r, pr.x2.cy, pr.h2.cx-pr.h2.r, pr.h2.cy,
+       "conn exc", "w=+1", 8, -6);
+  // h1 -> y
+  line(pr.h1.cx+pr.h1.r, pr.h1.cy, pr.y.cx-pr.y.r, pr.y.cy - 10,
+       "conn exc", "w=+1", -10, -6);
+  // h2 -> y
+  line(pr.h2.cx+pr.h2.r, pr.h2.cy, pr.y.cx-pr.y.r, pr.y.cy + 10,
+       "conn exc", "w=+1", -10, 6);
+
+  // 节点（初始全部 0）
+  drawNode("x1", pr.x1.cx, pr.x1.cy, pr.x1.r, "x₁", null, null, "0", null);
+  drawNode("x2", pr.x2.cx, pr.x2.cy, pr.x2.r, "x₂", null, null, "0", null);
+  drawNode("h1", pr.h1.cx, pr.h1.cy, pr.h1.r, "h₁", 0, 0.5, "0", false);
+  drawNode("h2", pr.h2.cx, pr.h2.cy, pr.h2.r, "h₂", 0, 0.5, "0", false);
+  drawNode("y",  pr.y.cx,  pr.y.cy,  pr.y.r,  "y",  0, 0.5, "0", false);
+}
+buildNet();
+
+function updateNode(id, val, isOn) {
+  const g = document.getElementById("n_" + id);
+  if (!g) return;
+  g.classList.remove("active","inactive");
+  if (isOn === true) g.classList.add("active");
+  else if (isOn === false) g.classList.add("inactive");
+  const valEl = g.querySelector(".val");
+  if (valEl) valEl.textContent = val;
+}
+
+/* ========= 状态与计算 ========= */
+let state = { x1: 0, x2: 0, h1On: true, h2On: true };
+
+function compute() {
+  const { x1, x2, h1On, h2On } = state;
+
+  // Step 1: 输入
+  // Step 2: h1 = step(1·x1 + (-1)·x2 - 0.5)
+  let z1 = W.h1.x1*x1 + W.h1.x2*x2 + W.h1.b;
+  let h1 = h1On ? step(z1, W.h1.th) : 0;
+  // Step 3: h2 = step((-1)·x1 + 1·x2 - 0.5)
+  let z2 = W.h2.x1*x1 + W.h2.x2*x2 + W.h2.b;
+  let h2 = h2On ? step(z2, W.h2.th) : 0;
+  // Step 4: y = step(1·h1 + 1·h2 - 0.5)
+  let zy = W.y.h1*h1 + W.y.h2*h2 + W.y.b;
+  let y  = step(zy, W.y.th);
+
+  // 方向
+  let dir = 0;
+  if (y === 1) {
+    if (h1 && !h2) dir = +1;      // 向右
+    else if (h2 && !h1) dir = -1; // 向左
+    else dir = 0;                 // 同时激活被抵消 (h1+h2>=0.5 但实际 zy=1+1=2? 不会, h1=h2=1会使y=1 但同时触碰时 h1=h2=0)
+  }
+
+  return { h1, h2, y, dir, z1, z2, zy };
+}
+
+/* ========= UI 更新 ========= */
+function render() {
+  const r = compute();
+
+  // 状态药丸
+  document.getElementById("pX1").textContent = "x₁ = " + state.x1;
+  document.getElementById("pX2").textContent = "x₂ = " + state.x2;
+  document.getElementById("pX1").className = "pill" + (state.x1 ? " red" : "");
+  document.getElementById("pX2").className = "pill" + (state.x2 ? " red" : "");
+
+  document.getElementById("pH1").textContent = "h₁ = " + r.h1 + (state.h1On ? "" : " (关)");
+  document.getElementById("pH2").textContent = "h₂ = " + r.h2 + (state.h2On ? "" : " (关)");
+
+  let dirText = r.y === 0 ? "静止" : (r.dir === +1 ? "向右 →" : (r.dir === -1 ? "← 向左" : "静止"));
+  let dirCls  = r.y === 0 ? "pill gray" : (r.dir === +1 ? "pill green" : "pill green");
+  document.getElementById("pY").textContent = "y = " + r.y + "  (" + dirText + ")";
+  const py = document.getElementById("pY");
+  py.className = "pill orange";
+
+  // 触碰条
+  document.getElementById("barL").classList.toggle("active", state.x1 === 1);
+  document.getElementById("barR").classList.toggle("active", state.x2 === 1);
+
+  // 节点颜色
+  updateNode("x1", state.x1, state.x1 === 1);
+  updateNode("x2", state.x2, state.x2 === 1);
+  updateNode("h1", r.h1, state.h1On ? (r.h1 === 1) : null);
+  updateNode("h2", r.h2, state.h2On ? (r.h2 === 1) : null);
+  updateNode("y",  r.y,  r.y === 1);
+
+  // 计算过程
+  renderCalc(r);
+
+  // 虫子移动
+  moveWorm(r.dir);
+
+  // 按钮高亮
+  document.querySelectorAll(".btn-grid button").forEach(b => b.classList.remove("active"));
+  const key = state.x1 + "" + state.x2;
+  const map = { "00":"btn00","10":"btn10","01":"btn01","11":"btn11" };
+  document.getElementById(map[key]).classList.add("active");
+}
+
+function renderCalc(r) {
+  const b = document.getElementById("calcBox");
+  const { x1, x2, h1On, h2On } = state;
+  const lines = [];
+
+  lines.push(`<div class="step s1">① 输入：x₁ = ${x1}, &nbsp; x₂ = ${x2}</div>`);
+
+  lines.push(`<div class="step s2">② 隐藏层 h₁（x₁ − x₂ + 0）：<br>
+  　　加权和 z₁ = 1·${x1} + (−1)·${x2} + 0 = ${r.z1}，θ = ${W.h1.th}<br>
+  　　${h1On ? `step(${r.z1} ≥ ${W.h1.th}) → <span class="ans">h₁ = ${r.h1}</span>` : `<span style="color:#888">⚠ h₁ 已被开关关闭，强制输出 0</span> → <span class="ans">h₁ = 0</span>`}</div>`);
+
+  lines.push(`<div class="step s2">③ 隐藏层 h₂（−x₁ + x₂ + 0）：<br>
+  　　加权和 z₂ = (−1)·${x1} + 1·${x2} + 0 = ${r.z2}，θ = ${W.h2.th}<br>
+  　　${h2On ? `step(${r.z2} ≥ ${W.h2.th}) → <span class="ans">h₂ = ${r.h2}</span>` : `<span style="color:#888">⚠ h₂ 已被开关关闭，强制输出 0</span> → <span class="ans">h₂ = 0</span>`}</div>`);
+
+  lines.push(`<div class="step s3">④ 输出层 y（h₁ + h₂ + 0）：<br>
+  　　加权和 z_y = 1·${r.h1} + 1·${r.h2} + 0 = ${r.zy}，θ = ${W.y.th}<br>
+  　　step(${r.zy} ≥ ${W.y.th}) → <span class="ans">y = ${r.y}</span></div>`);
+
+  let why = "";
+  if (!h1On && !h2On) why = "两个隐藏神经元都关闭，y 永远为 0，虫子彻底不动。";
+  else if (!h1On) why = "h₁ 关闭：仅当 x₂=1 时 h₂ 才能激活 → y=1 向左逃离。";
+  else if (!h2On) why = "h₂ 关闭：仅当 x₁=1 时 h₁ 才能激活 → y=1 向右逃离。";
+  else {
+    const key = x1 + "" + x2;
+    const whyMap = {
+      "00": "两端都没触碰，h₁ 和 h₂ 都不激活，y=0，虫子静止 ✋",
+      "10": "左端触碰 → h₁ 激活、h₂ 抑制 → y=1，向右逃离 → →",
+      "01": "右端触碰 → h₁ 抑制、h₂ 激活 → y=1，向左逃离 ← ←",
+      "11": "两端同时触碰 → h₁ 和 h₂ 的加权和都被抵消，均不激活，y=0，虫子静止（像被夹住）✂"
+    };
+    why = whyMap[key];
+  }
+  lines.push(`<div class="step s4">⑤ 行为结论：${why}</div>`);
+
+  b.innerHTML = lines.join("");
+}
+
+/* ========= 虫子移动 ========= */
+let wormOffset = 0; // -150 ~ +150
+let bobTimer = null;
+function moveWorm(dir) {
+  const wrap = document.getElementById("wormWrap");
+  const stage = document.getElementById("stage");
+  const stageW = stage.clientWidth;
+  const maxOffset = stageW / 2 - 60; // 留边
+
+  // 目标位置
+  if (dir === 1) wormOffset = Math.min(wormOffset + 80, maxOffset);
+  else if (dir === -1) wormOffset = Math.max(wormOffset - 80, -maxOffset);
+  // dir === 0 保持当前位置
+
+  wrap.style.left = "calc(50% + " + wormOffset + "px)";
+
+  // 身体朝向（头朝左）——触碰左端 -> 向右走时头应该朝右
+  // 简化：头始终朝左，当向右移动时做个小反弹动画
+  const head = document.getElementById("wormHead");
+  const body = document.getElementById("wormBody");
+
+  if (dir !== 0) {
+    wrap.style.transform = "translateY(-50%) scaleX(" + (dir > 0 ? -1 : 1) + ")";
+    // 小弹跳
+    wrap.animate(
+      [{ transform: "translateY(-50%) scaleY(1)" },
+       { transform: "translateY(-52%) scaleY(1.06)" },
+       { transform: "translateY(-50%) scaleY(1)" }],
+      { duration: 250, easing: "ease-out" }
+    );
+  } else {
+    wrap.style.transform = "translateY(-50%) scaleX(1)";
+  }
+
+  // 爬行波浪
+  if (bobTimer) clearInterval(bobTimer);
+  if (dir !== 0) {
+    let t = 0;
+    bobTimer = setInterval(() => {
+      t += 0.35;
+      const segs = body.querySelectorAll("ellipse");
+      segs.forEach((s, i) => {
+        const dy = Math.sin(t + i * 0.7) * 2.5;
+        s.setAttribute("cy", 30 + dy);
+      });
+      const headY = 30 + Math.sin(t + 1.8) * 2;
+      head.setAttribute("transform", `translate(0, ${headY - 30})`);
+    }, 60);
+  } else {
+    // 静止归位
+    body.querySelectorAll("ellipse").forEach((s, i) => s.setAttribute("cy", 30));
+    head.setAttribute("transform", "");
+  }
+}
+
+/* ========= 事件绑定 ========= */
+document.getElementById("btn00").onclick = () => { state.x1 = 0; state.x2 = 0; render(); };
+document.getElementById("btn10").onclick = () => { state.x1 = 1; state.x2 = 0; render(); };
+document.getElementById("btn01").onclick = () => { state.x1 = 0; state.x2 = 1; render(); };
+document.getElementById("btn11").onclick = () => { state.x1 = 1; state.x2 = 1; render(); };
+
+document.getElementById("toggleH1").onchange = e => { state.h1On = e.target.checked; render(); };
+document.getElementById("toggleH2").onchange = e => { state.h2On = e.target.checked; render(); };
+
+// 初始渲染
+render();
+
+// 响应窗口尺寸变化
+window.addEventListener("resize", () => {
+  // stage 变化时重定位
+});
+</script>
+</body>
+</html>

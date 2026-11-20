@@ -987,6 +987,188 @@
       if (isUnlocked() && !isIct()) autoOpenTarget();
     }
 
+    function renderStudentWorksPage() {
+      const mount = $("#studentWorksMount");
+      if (!mount) return;
+
+      const catalog = window.STUDENT_WORKS;
+      if (!catalog || catalog.termId !== ACTIVE_TERM_ID) {
+        mount.innerHTML = `
+          <section class="card showcase-empty">
+            <div class="section-kicker">Student showcase</div>
+            <h1>学生作品示范</h1>
+            <p class="muted">${escapeHtml(DATA.course.termLabel || "当前学期")}的学生作品尚未整理上线。</p>
+            <div class="row row-gap">
+              <a class="btn btn-ghost" href="${withTerm(`${BASE}schedule.html`)}">返回课程安排</a>
+            </div>
+          </section>
+        `;
+        return;
+      }
+
+      const lessons = Array.isArray(catalog.lessons) ? catalog.lessons : [];
+      const submissions = lessons.flatMap(lesson => (lesson.submissions || []).map(submission => ({ lesson, submission })));
+      const featured = submissions.flatMap(({ lesson, submission }) => (submission.files || [])
+        .filter(file => file.kind === "html" && file.featured)
+        .map(file => ({ lesson, submission, file })));
+      const studentCount = new Set(submissions.map(item => item.submission.student)).size;
+
+      function workUrl(url) {
+        return encodeURI(rootAssetSrc(url));
+      }
+
+      function kindLabel(kind) {
+        if (kind === "html") return "互动网页";
+        if (kind === "video") return "演示视频";
+        return "源码文件";
+      }
+
+      function fileLink(file, compact = false) {
+        const href = escapeHtml(workUrl(file.url));
+        const isArchive = file.kind === "archive";
+        const attrs = isArchive ? "download" : 'target="_blank" rel="noopener"';
+        return `
+          <a class="${compact ? "student-file-link" : "btn btn-ghost"}" href="${href}" ${attrs}>
+            ${escapeHtml(file.label || kindLabel(file.kind))}
+          </a>
+        `;
+      }
+
+      const demoHtml = featured.length
+        ? featured.map(({ lesson, submission, file }) => {
+            const href = escapeHtml(workUrl(file.url));
+            return `
+              <article class="student-demo-card">
+                <div class="student-demo-browser">
+                  <div class="student-demo-bar" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                    <strong>LIVE PREVIEW</strong>
+                  </div>
+                  <div class="student-demo-viewport">
+                    <iframe src="${href}" title="${escapeHtml(`${submission.student}：${submission.title}`)}" loading="lazy" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+                    <a class="student-demo-cover" href="${href}" target="_blank" rel="noopener" aria-label="打开${escapeHtml(submission.student)}的作品"></a>
+                  </div>
+                </div>
+                <div class="student-demo-copy">
+                  <div class="student-demo-meta"><span>课 ${lesson.week}</span><span>${escapeHtml(submission.student)}</span></div>
+                  <h3>${escapeHtml(submission.title)}</h3>
+                  <p class="muted">可直接在浏览器中运行和体验的学生原创程序。</p>
+                  ${fileLink(file)}
+                </div>
+              </article>
+            `;
+          }).join("")
+        : `<div class="empty-state">互动作品正在整理中。</div>`;
+
+      const lessonHtml = lessons.map(lesson => {
+        const teacher = teacherById(lesson.teacherId);
+        const cards = (lesson.submissions || []).map(submission => {
+          const files = submission.files || [];
+          const searchable = [submission.student, submission.title, ...files.map(file => file.label)].join(" ").toLowerCase();
+          return `
+            <article class="student-submission-card" data-search="${escapeHtml(searchable)}">
+              <div class="student-submission-head">
+                <span class="student-avatar" aria-hidden="true">${escapeHtml(String(submission.student || "同").slice(0, 1))}</span>
+                <div>
+                  <div class="student-name">${escapeHtml(submission.student)}</div>
+                  <div class="student-work-kind">${escapeHtml(files.map(file => kindLabel(file.kind)).filter((value, index, array) => array.indexOf(value) === index).join(" · "))}</div>
+                </div>
+              </div>
+              <h3>${escapeHtml(submission.title)}</h3>
+              <div class="student-file-actions">
+                ${files.map(file => fileLink(file, true)).join("")}
+              </div>
+            </article>
+          `;
+        }).join("");
+
+        return `
+          <section class="card student-lesson-section" id="lesson-${escapeHtml(lesson.lessonId)}">
+            <div class="student-lesson-head">
+              <div>
+                <div class="badge">课 ${escapeHtml(lesson.week)} · ${escapeHtml(formatDateZh(lesson.date))}</div>
+                <h2>${escapeHtml(lesson.title)}</h2>
+                <p class="muted">${escapeHtml(lesson.description || "")}</p>
+              </div>
+              <div class="student-lesson-faculty">
+                <span>指导教师</span>
+                <strong>${escapeHtml(teacher?.name || "待定")}</strong>
+              </div>
+            </div>
+            <div class="student-archive-grid">${cards}</div>
+          </section>
+        `;
+      }).join("");
+
+      mount.innerHTML = `
+        <section class="card showcase-hero">
+          <div class="showcase-hero-copy">
+            <div class="section-kicker">Student showcase</div>
+            <h1>学生作品示范</h1>
+            <p>${escapeHtml(catalog.intro || "")}</p>
+            <div class="showcase-stats" aria-label="学生作品统计">
+              <span><strong>${lessons.length}</strong><small>个课程主题</small></span>
+              <span><strong>${studentCount}</strong><small>位学生创作者</small></span>
+              <span><strong>${featured.length}</strong><small>个互动网页</small></span>
+            </div>
+            <div class="row row-gap">
+              <a class="btn" href="#featuredWorks">体验互动作品</a>
+              <a class="btn btn-ghost" href="${withTerm(`${BASE}schedule.html`)}">返回课程安排</a>
+            </div>
+          </div>
+          <div class="showcase-hero-mark" aria-hidden="true">
+            <span>CODE</span>
+            <strong>01</strong>
+            <em>IDEAS IN MOTION</em>
+          </div>
+        </section>
+
+        <section class="card featured-works" id="featuredWorks">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">Interactive gallery</div>
+              <h2>重点互动作品</h2>
+              <p class="muted">下方为作品实时预览，点击卡片可在新窗口完整运行。</p>
+            </div>
+          </div>
+          <div class="student-demo-grid">${demoHtml}</div>
+        </section>
+
+        <section class="showcase-index-head">
+          <div>
+            <div class="section-kicker">Complete archive</div>
+            <h2>全部作品档案</h2>
+            <p class="muted">按课程归档互动网页、源代码与演示文件。</p>
+          </div>
+          <div class="showcase-search-wrap">
+            <label class="sr-only" for="searchStudentWorks">搜索学生作品</label>
+            <input id="searchStudentWorks" class="input" type="search" placeholder="搜索：姓名 / 作品名称…" />
+            <div id="studentWorksSearchStatus" class="search-status" role="status" aria-live="polite"></div>
+          </div>
+        </section>
+        ${lessonHtml || `<section class="card"><div class="empty-state">学生作品正在整理中。</div></section>`}
+
+        <footer class="footer">
+          <span class="muted">每一份作品，都是一次把想法变成现实的尝试。</span>
+        </footer>
+      `;
+
+      const search = $("#searchStudentWorks");
+      const status = $("#studentWorksSearchStatus");
+      const filter = () => {
+        const query = String(search?.value || "").trim().toLowerCase();
+        let visible = 0;
+        $$(".student-submission-card").forEach(card => {
+          const matches = !query || String(card.dataset.search || "").includes(query);
+          card.hidden = !matches;
+          if (matches) visible += 1;
+        });
+        if (status) status.textContent = query ? `找到 ${visible} 份作品` : `共 ${visible} 位学生的作品`;
+      };
+      search?.addEventListener("input", filter);
+      filter();
+    }
+
     function renderScheduleMeta() {
       const range = $("#scheduleRangeText");
       if (range) {
@@ -1004,6 +1186,7 @@
         home: `${DATA.course.title}｜${term}`,
         schedule: `课程安排｜${term}｜${DATA.course.title}`,
         downloads: `资料下载｜${term}｜${DATA.course.title}`,
+        students: `学生作品示范｜${term}｜${DATA.course.title}`,
       };
       if (titles[page]) document.title = titles[page];
     }
@@ -1019,6 +1202,7 @@
       if (page === "teacher") renderTeacherPage();
       if (page === "memory") renderMemoryPage();
       if (page === "downloads") renderDownloadsPage();
+      if (page === "students") renderStudentWorksPage();
       enhancePageShell();
       setDocumentTitle(page);
     }

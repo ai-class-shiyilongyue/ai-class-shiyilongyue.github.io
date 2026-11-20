@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小圆球闯迷宫 · 神经网络实验室</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#16202f; --line:#27354a; --text:#e6edf7; --muted:#8c9bb0;
+    --cyan:#38bdf8; --mint:#4ade80; --amber:#fbbf24; --pink:#f472b6; --red:#f87171;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+    background:radial-gradient(1200px 700px at 15% -10%,#152236 0%,var(--bg) 55%);
+    color:var(--text);min-height:100vh;padding:22px 16px 40px;
+  }
+  .app{max-width:1200px;margin:0 auto}
+
+  /* ---------- 顶部 ---------- */
+  .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+  .brand{display:flex;gap:14px;align-items:center}
+  .brand svg{width:44px;height:44px;flex:0 0 auto}
+  .kicker{font-size:11px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+  .brand h1{font-size:23px;font-weight:700;letter-spacing:.3px}
+  .brand .sub{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .mode-tabs{display:flex;gap:6px;background:#0d1727;border:1px solid var(--line);border-radius:11px;padding:4px}
+  .mode-tabs button{
+    border:0;background:transparent;color:var(--muted);font-size:13px;
+    padding:8px 16px;border-radius:8px;cursor:pointer;font-family:inherit;transition:.15s
+  }
+  .mode-tabs button.on{background:var(--cyan);color:#06263a;font-weight:700}
+  .mode-tabs button:disabled{opacity:.35;cursor:not-allowed}
+
+  /* ---------- 布局 ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+  @media (max-width:1000px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .card + .card{margin-top:14px}
+
+  /* ---------- 棋盘 ---------- */
+  .board-card{padding:14px}
+  .board-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px}
+  .board-head .left{display:flex;align-items:center;gap:10px;min-width:0}
+  .chip{font-size:11px;padding:3px 9px;border-radius:20px;background:rgba(56,189,248,.14);
+        border:1px solid rgba(56,189,248,.4);color:var(--cyan);white-space:nowrap}
+  .chip.ai{background:rgba(74,222,128,.14);border-color:rgba(74,222,128,.42);color:var(--mint)}
+  .board-head h2{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .steps{font-family:Consolas,monospace;font-size:13px;color:var(--muted);white-space:nowrap}
+  .steps b{color:var(--text);font-size:17px}
+
+  .board-wrap{position:relative;display:flex;justify-content:center}
+  #board{border-radius:10px;background:#080e18;display:block;cursor:pointer;touch-action:none}
+  .overlay{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;opacity:0;transition:opacity .25s
+  }
+  .overlay.show{opacity:1}
+  .banner{
+    background:rgba(13,23,39,.94);border:1px solid var(--mint);border-radius:12px;
+    padding:16px 26px;text-align:center;box-shadow:0 0 34px rgba(74,222,128,.35)
+  }
+  .banner .big{font-size:19px;font-weight:800;color:var(--mint);margin-bottom:4px}
+  .banner .small{font-size:12.5px;color:var(--muted)}
+
+  .board-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px;flex-wrap:wrap}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .sw-floor{background:#1d2b3d}.sw-wall{background:#080e18;border:1px solid #33465f}
+  .sw-exit{background:var(--mint)}.sw-trail{background:rgba(56,189,248,.45)}
+  .sw-plan{background:rgba(74,222,128,.55)}
+
+  .agent-status{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#0d1727}
+  .ag-head{display:flex;align-items:center;gap:8px;font-size:12.5px}
+  .ag-head b{color:var(--cyan)}
+  .ag-head b.plan{color:var(--mint)}
+  .ag-head b.mem{color:var(--amber)}
+  .ag-dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);flex:0 0 auto}
+  .ag-dot.plan{background:var(--mint)}
+  .ag-dot.mem{background:var(--amber)}
+  .ag-meta{margin-left:auto;font-family:Consolas,monospace;font-size:11px;color:var(--muted)}
+  .ag-counts{margin-top:6px;font-family:Consolas,monospace;font-size:11px;color:var(--muted);line-height:1.6}
+  .hint-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer}
+  .hint-toggle input{accent-color:var(--cyan);cursor:pointer}
+
+  /* ---------- 方向键 ---------- */
+  .pad-card{padding:14px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:6px;flex:0 0 auto}
+  .key{
+    border:1px solid var(--line);background:#0d1727;color:var(--text);border-radius:10px;
+    font-size:17px;cursor:pointer;font-family:inherit;transition:.12s
+  }
+  .key:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan)}
+  .key:active:not(:disabled){background:rgba(56,189,248,.16)}
+  .key:disabled{opacity:.3;cursor:not-allowed}
+  .key-up{grid-area:1/2}.key-down{grid-area:3/2}.key-left{grid-area:2/1}.key-right{grid-area:2/3}
+  .pad-copy{flex:1;min-width:200px}
+  .pad-copy h3{font-size:13px;margin-bottom:5px;color:var(--text)}
+  .pad-copy p{font-size:12px;color:var(--muted);line-height:1.65}
+  kbd{
+    display:inline-block;background:#0d1727;border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:5px;padding:1px 5px;font-family:Consolas,monospace;font-size:11px;color:var(--text)
+  }
+  .keyhint{margin-top:8px;display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+
+  /* ---------- 侧栏 ---------- */
+  aside .card{padding:15px 16px}
+  .eyebrow{font-size:10.5px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+  .card h3{font-size:14.5px;margin:3px 0 6px}
+  .muted{font-size:12px;color:var(--muted);line-height:1.65}
+  .divider{height:1px;background:var(--line);margin:13px 0}
+
+  .btn{
+    border:1px solid var(--line);background:#0d1727;color:var(--text);font-family:inherit;
+    font-size:12.5px;padding:9px 12px;border-radius:9px;cursor:pointer;transition:.14s;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px
+  }
+  .btn:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:var(--cyan);color:#06263a;border-color:var(--cyan);font-weight:700}
+  .btn.primary:hover:not(:disabled){background:#7dd3fc;color:#06263a}
+  .btn.wide{width:100%}
+  .btn-row{display:flex;gap:8px;margin-top:10px}
+  .btn-row .btn{flex:1;min-width:0}
+
+  .slider-row{display:grid;grid-template-columns:76px 1fr 46px;gap:10px;align-items:center;margin-top:11px;font-size:12.5px}
+  .slider-row output{font-family:Consolas,monospace;text-align:right;color:var(--amber);font-size:13px}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px;cursor:pointer}
+
+  .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .stat{background:#0d1727;border:1px solid var(--line);border-radius:9px;padding:9px 6px;text-align:center}
+  .stat b{display:block;font-family:Consolas,monospace;font-size:16px;color:var(--text)}
+  .stat small{font-size:10.5px;color:var(--muted)}
+  .inline-note{font-size:11.5px;margin-top:9px;line-height:1.55;color:var(--muted)}
+  .inline-note.err{color:var(--red)}
+  .inline-note.ok{color:var(--mint)}
+
+  .progress{height:6px;border-radius:4px;background:#0d1727;overflow:hidden;margin-top:12px}
+  .progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--mint));transition:width .12s}
+  .progress-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:5px;font-family:Consolas,monospace}
+
+  #lossChart{width:100%;height:66px;margin-top:9px;display:block;border-radius:7px;background:#0d1727}
+
+  .prob-list{display:flex;flex-direction:column;gap:7px;margin-top:11px}
+  .prob{display:grid;grid-template-columns:34px 1fr 44px;gap:8px;align-items:center;font-size:12px}
+  .prob .nm{color:var(--muted);font-family:Consolas,monospace}
+  .bar{height:9px;background:#0d1727;border-radius:5px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--cyan);border-radius:5px;transition:width .18s}
+  .prob.top .bar i{background:var(--mint)}
+  .prob.top .nm{color:var(--mint);font-weight:700}
+  .prob.legal .nm{color:var(--text)}
+  .prob.illegal{opacity:.32}
+  .prob .pc{font-family:Consolas,monospace;text-align:right;color:var(--muted);font-size:11.5px}
+
+  .act-list{display:flex;flex-wrap:wrap;gap:3px;margin-top:10px}
+  .act-list i{width:7px;height:14px;border-radius:2px;background:#0d1727;display:block}
+  .act-list i.pos{background:var(--amber)}
+  .act-list i.neg{background:#3f6fa8}
+
+  .foot{margin-top:22px;display:flex;justify-content:space-between;font-size:11px;color:#54637a;flex-wrap:wrap;gap:8px}
+  #fileInput{display:none}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="bg1" cx="35%" cy="30%">
+            <stop offset="0" stop-color="#ffe9a8"/><stop offset=".55" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/>
+          </radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="26" fill="url(#bg1)"/>
+        <circle cx="24" cy="28" r="6" fill="#fff"/><circle cx="40" cy="28" r="6" fill="#fff"/>
+        <circle cx="26" cy="29" r="3" fill="#1a2233"/><circle cx="42" cy="29" r="3" fill="#1a2233"/>
+        <path d="M26 42q6 5 12 0" stroke="#7c2d12" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <p class="kicker">Neural Maze Lab · 三层网络</p>
+        <h1>小圆球闯迷宫</h1>
+        <p class="sub">手动带它走 · 收集"该往哪走" · 再让网络自己跑</p>
+      </div>
+    </div>
+    <div class="mode-tabs">
+      <button id="tabManual" class="on">手动采集</button>
+      <button id="tabAI" disabled>纯网络试走</button>
+      <button id="tabSmart" disabled>智能导航 ★</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左：棋盘 + 方向键 -->
+    <section>
+      <div class="card board-card">
+        <div class="board-head">
+          <div class="left">
+            <span class="chip" id="modeChip">数据采集</span>
+            <h2 id="mapTitle">随机迷宫 36×36</h2>
+          </div>
+          <div class="steps">步数 <b id="stepCount">0</b></div>
+        </div>
+        <div class="board-wrap">
+          <canvas id="board"></canvas>
+          <div class="overlay" id="overlay">
+            <div class="banner">
+              <div class="big" id="bannerBig">找到出口！</div>
+              <div class="small" id="bannerSmall">用了 0 步</div>
+            </div>
+          </div>
+        </div>
+        <div class="board-foot">
+          <div class="legend">
+            <span><i class="sw-floor"></i>通道</span>
+            <span><i class="sw-wall"></i>墙壁</span>
+            <span><i class="sw-exit"></i>出口</span>
+            <span><i class="sw-trail"></i>网络足迹</span>
+            <span><i class="sw-plan"></i>规划器接管</span>
+          </div>
+          <label class="hint-toggle"><input type="checkbox" id="showHint"> 显示提示路径</label>
+        </div>
+      </div>
+
+      <div class="card pad-card">
+        <div class="dpad">
+          <button class="key key-up" data-dir="0" aria-label="上">↑</button>
+          <button class="key key-left" data-dir="2" aria-label="左">←</button>
+          <button class="key key-down" data-dir="1" aria-label="下">↓</button>
+          <button class="key key-right" data-dir="3" aria-label="右">→</button>
+        </div>
+        <div class="pad-copy">
+          <h3 id="padTitle">手动操控小球</h3>
+          <p id="padHint">用方向键 / WASD 移动，每次一格、不能穿墙。你负责把小球走到尽可能多的格子——每进入一个新位置，程序就记录下"这里该往出口哪边走"的训练样本。</p>
+          <div class="keyhint">
+            <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span>或</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右：侧栏 -->
+    <aside>
+      <div class="card">
+        <span class="eyebrow">Step 01 / 迷宫</span>
+        <h3>生成迷宫</h3>
+        <p class="muted">随机生成使用深度优先回溯算法，必然有解。也可以上传 TXT 字符地图。</p>
+        <label class="slider-row">
+          <span>迷宫尺寸</span>
+          <input type="range" id="sizeRange" min="8" max="60" step="1" value="36">
+          <output id="sizeVal">36</output>
+        </label>
+        <div class="btn-row">
+          <button class="btn" id="btnRandom">↻ 随机迷宫</button>
+          <button class="btn" id="btnUpload">↥ 上传 TXT</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btnReset">⟲ 小球归位</button>
+          <button class="btn" id="btnSample">↓ 示例 TXT</button>
+        </div>
+        <p class="inline-note" id="uploadFeedback" hidden></p>
+      </div>
+
+      <div class="card">
+        <span class="eyebrow">Step 02 / 数据</span>
+        <h3>训练样本</h3>
+        <p class="muted">把小球走到尽可能多的格子，每个新位置会存下它的状态和"通往出口的最短方向"。训练时自动做 4 向镜像增强。</p>
+        <div class="stat-row">
+          <div class="stat"><b id="statSamples">0</b><small>原始样本</small></div>
+          <div class="stat"><b id="statAug">0</b><small>增强后</small></div>
+          <div class="stat"><b id="statMaps">0</b><small>走过地图</small></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btnClearData">清空样本</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="eyebrow">Step 03 / 网络</span>
+        <h3>三层感知机</h3>
+        <p class="muted">输入层 → 隐藏层 → 输出层（4 个方向）。隐藏层使用 tanh，输出层 softmax。</p>
+        <label class="slider-row">
+          <span>隐藏神经元</span>
+          <input type="range" id="hidRange" min="1" max="32" step="1" value="3">
+          <output id="hidVal">3</output>
+        </label>
+        <p class="inline-note" id="netShape">39 → 3 → 4</p>
+        <p class="inline-note">输入 39 维 = 5×5 局部地图(25) + 四向通行(4) + 小球坐标(2) + 出口坐标(2) + 相对方位(2) + 方位标志(4)</p>
+        <button class="btn primary wide" id="btnTrain" style="margin-top:12px">开始训练 →</button>
+        <div class="progress"><div class="progress-fill" id="trainBar"></div></div>
+        <div class="progress-meta"><span id="trainEpoch">待训练</span><span id="trainPct">0%</span></div>
+        <canvas id="lossChart" width="640" height="132"></canvas>
+        <p class="inline-note" id="trainAdvice">先走几步采集数据，再开始训练。隐藏神经元很少时策略会很粗糙。</p>
+        <div class="divider"></div>
+        <span class="eyebrow">输出层概率</span>
+        <div class="prob-list" id="probList"></div>
+        <div class="agent-status" id="agentStatus" hidden>
+          <div class="ag-head"><span class="ag-dot" id="agDot"></span><b id="agSrc">神经网络</b><span class="ag-meta" id="agMeta"></span></div>
+          <div class="ag-counts" id="agCounts"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span>全部计算在浏览器本地完成 · 无外部依赖</span>
+    <span>BALL / MAZE / MLP</span>
+  </footer>
+</div>
+<input id="fileInput" type="file" accept=".txt,text/plain">
+
+<script>
+"use strict";
+/* ============================================================
+   0. 常量
+   ============================================================ */
+const DIRS = [[0,-1],[0,1],[-1,0],[1,0]];          // 0上 1下 2左 3右
+const OPP  = [1,0,3,2];                             // 反向
+const DIR_NAME = ['上','下','左','右'];
+const F_DIM = 39;
+
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ============================================================
+   1. 状态
+   ============================================================ */
+const S = {
+  maze: null,          // {size, floor, wallsV, wallsH, isChar}
+  ball: {x:0,y:0},
+  exit: {x:0,y:0},
+  start: {x:0,y:0},
+  dist: null,          // 到出口的 BFS 距离
+  trail: [],
+  steps: 0,
+  samples: [],         // {f:Float32Array, label:int}
+  mapsCount: 0,
+  net: null,
+  mode: 'manual',
+  face: [1,0],
+  showHint: false,
+  busy: false,
+  aiTimer: null,
+  lastProbs: null,
+  lastHidden: null
+};
+const V = { size: 600, cell: 16, bx: 0, by: 0 };   // 画布尺寸 / 小球像素格坐标
+
+/* ============================================================
+   2. 迷宫生成
+   ============================================================ */
+function genMaze(n){
+  const floor = Array.from({length:n},()=>Array(n).fill(true));
+  const wallsV = Array.from({length:n},()=>Array(n).fill(false)); // (x,y) 右侧墙
+  const wallsH = Array.from({length:n},()=>Array(n).fill(false)); // (x,y) 下方墙
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    if(x<n-1) wallsV[y][x] = true;
+    if(y<n-1) wallsH[y][x] = true;
+  }
+  const visited = Array.from({length:n},()=>Array(n).fill(false));
+  visited[0][0] = true;
+  const stack = [[0,0]];
+  const order = [[0,-1],[0,1],[-1,0],[1,0]];
+  while(stack.length){
+    const [x,y] = stack[stack.length-1];
+    const cand = [];
+    for(const [dx,dy] of order){
+      const nx = x+dx, ny = y+dy;
+      if(nx<0||ny<0||nx>=n||ny>=n||visited[ny][nx]) continue;
+      cand.push([nx,ny,dx,dy]);
+    }
+    if(!cand.length){ stack.pop(); continue; }
+    const [nx,ny,dx,dy] = cand[(Math.random()*cand.length)|0];
+    if(dx === -1) wallsV[y][nx] = false;       // 打通 (nx,y)-(x,y)
+    else if(dx === 1) wallsV[y][x] = false;    // 打通 (x,y)-(nx,y)
+    else if(dy === -1) wallsH[ny][x] = false;
+    else wallsH[y][x] = false;
+    visited[ny][nx] = true;
+    stack.push([nx,ny]);
+  }
+  return { size:n, floor, wallsV, wallsH, isChar:false,
+           start:{x:0,y:0}, exit:{x:n-1,y:n-1} };
+}
+
+// 生成字符地图（用于"示例 TXT"），边长需为奇数
+function genCharMaze(n){
+  if(n % 2 === 0) n -= 1;
+  const g = Array.from({length:n},()=>Array(n).fill('#'));
+  const vis = Array.from({length:n},()=>Array(n).fill(false));
+  const sx = 1, sy = 1;
+  g[sy][sx] = '.'; vis[sy][sx] = true;
+  const stack = [[sx,sy]];
+  while(stack.length){
+    const [x,y] = stack[stack.length-1];
+    const cand = [];
+    for(const [dx,dy] of [[0,-2],[0,2],[-2,0],[2,0]]){
+      const nx=x+dx, ny=y+dy;
+      if(nx<=0||ny<=0||nx>=n-1||ny>=n-1||vis[ny][nx]) continue;
+      cand.push([nx,ny,dx,dy]);
+    }
+    if(!cand.length){ stack.pop(); continue; }
+    const [nx,ny,dx,dy] = cand[(Math.random()*cand.length)|0];
+    g[y+dy/2][x+dx/2] = '.';
+    g[ny][nx] = '.'; vis[ny][nx] = true;
+    stack.push([nx,ny]);
+  }
+  g[1][1] = 'S'; g[n-2][n-2] = 'E';
+  return g.map(r=>r.join('')).join('\n');
+}
+
+/* ============================================================
+   3. 地图解析
+   ============================================================ */
+function loadCharMap(text){
+  const lines = text.replace(/\r/g,'').split('\n').filter(l => l.length > 0);
+  if(!lines.length) throw new Error('文件是空的');
+  const n = Math.max(...lines.map(l => l.length));
+  if(n < 4) throw new Error('地图太小了（至少 4×4）');
+  if(lines.length < 4) throw new Error('地图太小了（至少 4×4）');
+
+  const floor = Array.from({length:lines.length},()=>Array(n).fill(false));
+  const wallsV = Array.from({length:lines.length},()=>Array(n).fill(false));
+  const wallsH = Array.from({length:lines.length},()=>Array(n).fill(false));
+  let start = null, exit = null;
+
+  for(let y=0;y<lines.length;y++){
+    const row = lines[y];
+    for(let x=0;x<n;x++){
+      const ch = row[x] ?? '#';
+      const pass = !'#1Xx■▩'.includes(ch) && ch !== undefined;
+      floor[y][x] = pass;
+      if(ch === 'S' || ch === 's') start = {x,y};
+      if(ch === 'E' || ch === 'e') exit = {x,y};
+    }
+  }
+  // 缺省起终点：最左上的通道 / 最右下的通道
+  const findFloor = rev => {
+    const ys = rev ? [...Array(floor.length).keys()].reverse() : [...Array(floor.length).keys()];
+    const xs = rev ? [...Array(n).keys()].reverse() : [...Array(n).keys()];
+    for(const y of ys) for(const x of xs) if(floor[y][x]) return {x,y};
+    return null;
+  };
+  start = start || findFloor(false);
+  exit  = exit  || findFloor(true);
+  if(!start || !exit) throw new Error('地图里没有任何通道');
+
+  const h = lines.length;
+  return { size:n, height:h, floor, wallsV, wallsH, isChar:true, start, exit };
+}
+
+/* ============================================================
+   4. 移动 / BFS
+   ============================================================ */
+function inBounds(m,x,y){
+  const h = m.isChar ? m.floor.length : m.size;
+  return x>=0 && y>=0 && x<m.size && y<h;
+}
+function canMove(m,x,y,d){
+  const [dx,dy] = DIRS[d];
+  const nx = x+dx, ny = y+dy;
+  if(!inBounds(m,nx,ny)) return false;
+  if(!m.floor[ny][nx]) return false;
+  if(d === 0 && m.wallsH[ny][x]) return false;
+  if(d === 1 && m.wallsH[y][x]) return false;
+  if(d === 2 && m.wallsV[y][nx]) return false;
+  if(d === 3 && m.wallsV[y][x]) return false;
+  return true;
+}
+
+// 从出口出发做 BFS，得到每格到出口的最短距离
+function bfsDist(m){
+  const h = m.floor.length;
+  const dist = Array.from({length:h},()=>new Int32Array(m.size).fill(-1));
+  const {x:ex,y:ey} = m.exit;
+  if(!inBounds(m,ex,ey) || !m.floor[ey][ex]) return dist;
+  dist[ey][ex] = 0;
+  const q = [[ex,ey]];
+  for(let qi=0; qi<q.length; qi++){
+    const [x,y] = q[qi];
+    for(let d=0; d<4; d++){
+      const [dx,dy] = DIRS[d];
+      const nx = x+dx, ny = y+dy;
+      if(!inBounds(m,nx,ny) || !m.floor[ny][nx]) continue;
+      // 从邻居 (nx,ny) 朝"反向"走，恰好回到 (x,y)
+      if(!canMove(m,nx,ny,OPP[d])) continue;
+      if(dist[ny][nx] !== -1) continue;
+      dist[ny][nx] = dist[y][x] + 1;
+      q.push([nx,ny]);
+    }
+  }
+  return dist;
+}
+
+/* ============================================================
+   5. 特征编码
+   ============================================================ */
+function blockedCell(m,x,y){
+  if(!inBounds(m,x,y)) return true;
+  return !m.floor[y][x];
+}
+
+function featuresAt(m,bx,by,ex,ey){
+  const n = m.size;
+  const f = new Float32Array(F_DIM);
+  let i = 0;
+  // 5×5 局部地图（1 = 墙/越界）
+  for(let dy=-2;dy<=2;dy++)
+    for(let dx=-2;dx<=2;dx++)
+      f[i++] = blockedCell(m,bx+dx,by+dy) ? 1 : 0;
+  // 四向是否被墙挡住
+  for(let d=0; d<4; d++) f[i++] = canMove(m,bx,by,d) ? 0 : 1;
+  const den = Math.max(1, n-1);
+  f[i++] = bx/den; f[i++] = by/den;      // 小球坐标
+  f[i++] = ex/den; f[i++] = ey/den;      // 出口坐标
+  const ddx = (ex-bx)/den, ddy = (ey-by)/den;
+  f[i++] = ddx; f[i++] = ddy;            // 相对方位
+  f[i++] = ddy<0?1:0; f[i++] = ddy>0?1:0;
+  f[i++] = ddx<0?1:0; f[i++] = ddx>0?1:0;
+  return f;
+}
+
+// 镜像增强：axis='x' 左右翻，'y' 上下翻
+function flipSample(f, label, axis){
+  const g = new Float32Array(f);
+  const patch = f.slice(0,25);
+  for(let r=0;r<5;r++) for(let c=0;c<5;c++){
+    const nr = axis === 'y' ? 4-r : r;
+    const nc = axis === 'x' ? 4-c : c;
+    g[nr*5+nc] = patch[r*5+c];
+  }
+  if(axis === 'x'){
+    const t = g[27]; g[27] = g[28]; g[28] = t;       // 左/右通行互换
+    g[29] = 1 - f[29];                                // 小球 x
+    g[31] = 1 - f[31];                                // 出口 x
+    g[33] = -f[33];                                   // dx
+    const t2 = g[37]; g[37] = g[38]; g[38] = t2;      // 左/右标志
+    label = label === 2 ? 3 : label === 3 ? 2 : label;
+  } else {
+    const t = g[25]; g[25] = g[26]; g[26] = t;        // 上/下通行互换
+    g[30] = 1 - f[30];                                // 小球 y
+    g[32] = 1 - f[32];                                // 出口 y
+    g[34] = -f[34];                                   // dy
+    const t2 = g[35]; g[35] = g[36]; g[36] = t2;      // 上/下标志
+    label = label === 0 ? 1 : label === 1 ? 0 : label;
+  }
+  return { f:g, label };
+}
+
+/* ============================================================
+   6. 三层网络
+   ============================================================ */
+function createNet(nin, nh){
+  const net = {
+    nin, nh,
+    W1: new Float32Array(nh*nin), b1: new Float32Array(nh),
+    W2: new Float32Array(4*nh),   b2: new Float32Array(4),
+    mW1:new Float32Array(nh*nin), vW1:new Float32Array(nh*nin),
+    mb1:new Float32Array(nh),     vb1:new Float32Array(nh),
+    mW2:new Float32Array(4*nh),   vW2:new Float32Array(4*nh),
+    mb2:new Float32Array(4),      vb2:new Float32Array(4),
+    t:0
+  };
+  const s1 = Math.sqrt(1/nin), s2 = Math.sqrt(1/nh);
+  for(let i=0;i<net.W1.length;i++) net.W1[i] = (Math.random()*2-1)*s1;
+  for(let i=0;i<net.W2.length;i++) net.W2[i] = (Math.random()*2-1)*s2;
+  return net;
+}
+
+function forward(net, x){
+  const h = new Float32Array(net.nh);
+  for(let i=0;i<net.nh;i++){
+    let s = net.b1[i], off = i*net.nin;
+    for(let j=0;j<net.nin;j++) s += net.W1[off+j]*x[j];
+    h[i] = Math.tanh(s);
+  }
+  const z = new Float32Array(4);
+  for(let k=0;k<4;k++){
+    let s = net.b2[k], off = k*net.nh;
+    for(let i=0;i<net.nh;i++) s += net.W2[off+i]*h[i];
+    z[k] = s;
+  }
+  let mx = z[0];
+  for(let k=1;k<4;k++) if(z[k] > mx) mx = z[k];
+  let sum = 0;
+  const p = new Float32Array(4);
+  for(let k=0;k<4;k++){ p[k] = Math.exp(z[k]-mx); sum += p[k]; }
+  for(let k=0;k<4;k++) p[k] /= sum;
+  return { h, p };
+}
+
+/* ============================================================
+   7. 训练
+   ============================================================ */
+async function trainNetwork(epochs, onProgress){
+  const raw = S.samples;
+  // 4 向镜像增强
+  const X = [], Y = [];
+  for(const s of raw){
+    X.push(s.f); Y.push(s.label);
+    const fx = flipSample(s.f, s.label, 'x');
+    X.push(fx.f); Y.push(fx.label);
+    const fy = flipSample(s.f, s.label, 'y');
+    X.push(fy.f); Y.push(fy.label);
+    const fxy = flipSample(fx.f, fx.label, 'y');
+    X.push(fxy.f); Y.push(fxy.label);
+  }
+  const N = X.length;
+  const net = createNet(F_DIM, +$('hidRange').value);
+  const nin = net.nin, nh = net.nh;
+
+  const gW1 = new Float32Array(net.W1.length), gb1 = new Float32Array(nh);
+  const gW2 = new Float32Array(net.W2.length), gb2 = new Float32Array(4);
+  const dh = new Float32Array(nh), dz1 = new Float32Array(nh);
+  const dz2 = new Float32Array(4);
+  const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+  const lr = 0.02;
+
+  const hist = [];
+  for(let ep=0; ep<epochs; ep++){
+    gW1.fill(0); gb1.fill(0); gW2.fill(0); gb2.fill(0);
+    let loss = 0, correct = 0;
+    for(let s=0;s<N;s++){
+      const x = X[s], y = Y[s];
+      const {h, p} = forward(net, x);
+      loss += -Math.log(Math.max(1e-9, p[y]));
+      let best = 0;
+      for(let k=1;k<4;k++) if(p[k] > p[best]) best = k;
+      if(best === y) correct++;
+
+      for(let k=0;k<4;k++) dz2[k] = p[k] - (k === y ? 1 : 0);
+      for(let k=0;k<4;k++){
+        gb2[k] += dz2[k];
+        const off = k*nh;
+        for(let i2=0;i2<nh;i2++) gW2[off+i2] += dz2[k]*h[i2];
+      }
+      for(let i2=0;i2<nh;i2++){
+        let s2 = 0;
+        for(let k=0;k<4;k++) s2 += net.W2[k*nh+i2]*dz2[k];
+        dh[i2] = s2;
+        dz1[i2] = s2 * (1 - h[i2]*h[i2]);
+      }
+      for(let i2=0;i2<nh;i2++){
+        gb1[i2] += dz1[i2];
+        const off = i2*nin;
+        for(let j=0;j<nin;j++) gW1[off+j] += dz1[i2]*x[j];
+      }
+    }
+
+    net.t++;
+    const c1 = 1 - Math.pow(b1, net.t), c2 = 1 - Math.pow(b2, net.t);
+    const step = (W, G, M, Vm) => {
+      for(let i2=0;i2<W.length;i2++){
+        const g = G[i2]/N;
+        M[i2] = b1*M[i2] + (1-b1)*g;
+        Vm[i2] = b2*Vm[i2] + (1-b2)*g*g;
+        W[i2] -= lr * (M[i2]/c1) / (Math.sqrt(Vm[i2]/c2) + eps);
+      }
+    };
+    step(net.W1, gW1, net.mW1, net.vW1);
+    step(net.b1, gb1, net.mb1, net.vb1);
+    step(net.W2, gW2, net.mW2, net.vW2);
+    step(net.b2, gb2, net.mb2, net.vb2);
+
+    hist.push({ loss: loss/N, acc: correct/N });
+    if(ep % 8 === 0 || ep === epochs-1){
+      onProgress(ep+1, epochs, loss/N, correct/N, hist);
+      await sleep(0);
+    }
+  }
+  return { net, X, Y, hist };
+}
+
+/* ============================================================
+   8. 渲染
+   ============================================================ */
+const canvas = $('board');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas(){
+  const wrap = canvas.parentElement;
+  const avail = Math.min(wrap.clientWidth || 600, 660);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(avail*dpr);
+  canvas.height = Math.round(avail*dpr);
+  canvas.style.width = avail+'px';
+  canvas.style.height = avail+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  V.size = avail;
+  V.cell = avail / S.maze.size;
+}
+
+function draw(){
+  const m = S.maze;
+  if(!m) return;
+  const cell = V.cell, n = m.size, h = m.floor.length;
+  ctx.clearRect(0,0,V.size,V.size);
+
+  // 背景（墙色）
+  ctx.fillStyle = '#080e18';
+  ctx.fillRect(0,0,cell*n,cell*h);
+
+  // 通道
+  ctx.fillStyle = '#1d2b3d';
+  for(let y=0;y<h;y++) for(let x=0;x<n;x++)
+    if(m.floor[y][x]) ctx.fillRect(x*cell, y*cell, cell+0.6, cell+0.6);
+
+  // 足迹
+  for(const t of S.trail){
+    ctx.fillStyle = t.src === 'plan' ? 'rgba(74,222,128,.22)' : 'rgba(56,189,248,.16)';
+    ctx.fillRect(t.x*cell+1, t.y*cell+1, cell-2, cell-2);
+  }
+
+  // 提示路径
+  if(S.showHint) drawHint();
+
+  // 薄墙
+  if(!m.isChar){
+    ctx.strokeStyle = '#080e18';
+    ctx.lineWidth = Math.max(1.2, cell*0.14);
+    ctx.lineCap = 'square';
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+      if(x<n-1 && m.wallsV[y][x]){
+        ctx.beginPath();
+        ctx.moveTo((x+1)*cell, y*cell);
+        ctx.lineTo((x+1)*cell, (y+1)*cell);
+        ctx.stroke();
+      }
+      if(y<n-1 && m.wallsH[y][x]){
+        ctx.beginPath();
+        ctx.moveTo(x*cell, (y+1)*cell);
+        ctx.lineTo((x+1)*cell, (y+1)*cell);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 出口
+  const {x:ex, y:ey} = m.exit;
+  const exc = (ex+0.5)*cell, eyc = (ey+0.5)*cell;
+  const pulse = 0.5 + 0.5*Math.sin(performance.now()/420);
+  const grad = ctx.createRadialGradient(exc,eyc,1,exc,eyc,cell*1.5);
+  grad.addColorStop(0,'rgba(74,222,128,.85)');
+  grad.addColorStop(1,'rgba(74,222,128,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(exc,eyc,cell*1.5,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#4ade80';
+  ctx.beginPath(); ctx.arc(exc,eyc,Math.max(3,cell*0.26*(1+0.12*pulse)),0,Math.PI*2); ctx.fill();
+
+  // 起点标记
+  if(S.steps === 0 && !(S.ball.x===ex && S.ball.y===ey)){
+    ctx.strokeStyle = 'rgba(140,155,176,.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc((S.start.x+0.5)*cell,(S.start.y+0.5)*cell, Math.max(3,cell*0.3),0,Math.PI*2);
+    ctx.stroke();
+  }
+
+  drawBall();
+}
+
+function drawHint(){
+  const m = S.maze, d = S.dist, cell = V.cell;
+  if(!d) return;
+  let cur = {x:S.ball.x, y:S.ball.y};
+  if(d[cur.y]?.[cur.x] < 0) return;
+  ctx.fillStyle = 'rgba(56,189,248,.55)';
+  let guard = 0;
+  while(!(cur.x === m.exit.x && cur.y === m.exit.y) && guard++ < 4000){
+    const cd = d[cur.y][cur.x];
+    if(cd <= 0) break;
+    ctx.beginPath();
+    ctx.arc((cur.x+0.5)*cell, (cur.y+0.5)*cell, Math.max(1.4, cell*0.11), 0, Math.PI*2);
+    ctx.fill();
+    let moved = false;
+    for(let dir=0;dir<4;dir++){
+      const [dx,dy] = DIRS[dir];
+      const nx = cur.x+dx, ny = cur.y+dy;
+      if(!inBounds(m,nx,ny) || !m.floor[ny][nx]) continue;
+      if(d[ny][nx] === cd-1 && canMove(m,cur.x,cur.y,dir)){ cur = {x:nx,y:ny}; moved = true; break; }
+    }
+    if(!moved) break;
+  }
+}
+
+function drawBall(){
+  const cell = V.cell;
+  const cx = (V.bx + 0.5)*cell, cy = (V.by + 0.5)*cell;
+  const r = Math.max(4.2, cell*0.38);
+
+  // 光晕
+  const g = ctx.createRadialGradient(cx,cy,r*0.3,cx,cy,r*2);
+  g.addColorStop(0,'rgba(251,191,36,.4)');
+  g.addColorStop(1,'rgba(251,191,36,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx,cy,r*2,0,Math.PI*2); ctx.fill();
+
+  // 球体
+  const bg = ctx.createRadialGradient(cx-r*0.35, cy-r*0.4, r*0.15, cx, cy, r);
+  bg.addColorStop(0,'#fff0b8');
+  bg.addColorStop(0.55,'#fbbf24');
+  bg.addColorStop(1,'#c2740a');
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+
+  // 眼睛
+  const eyeR = Math.max(1.6, r*0.3);
+  const eyeDX = r*0.34, eyeDY = -r*0.16;
+  const px = S.face[0]*r*0.11, py = S.face[1]*r*0.11;
+  for(const s of [-1,1]){
+    const ex = cx + s*eyeDX, ey = cy + eyeDY;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(ex,ey,eyeR,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#141c2b';
+    ctx.beginPath(); ctx.arc(ex+px, ey+py, eyeR*0.52,0,Math.PI*2); ctx.fill();
+  }
+}
+
+/* 小球平滑移动 */
+let tweenId = null;
+function animateBall(tx, ty){
+  const fx = V.bx, fy = V.by, t0 = performance.now(), dur = 110;
+  if(tweenId) cancelAnimationFrame(tweenId);
+  const step = t => {
+    const p = clamp((t-t0)/dur, 0, 1);
+    const e = 1 - Math.pow(1-p, 3);
+    V.bx = fx + (tx-fx)*e;
+    V.by = fy + (ty-fy)*e;
+    draw();
+    tweenId = p < 1 ? requestAnimationFrame(step) : null;
+  };
+  tweenId = requestAnimationFrame(step);
+}
+
+/* ============================================================
+   9. 游戏逻辑
+   ============================================================ */
+function loadMaze(m, title){
+  S.maze = m;
+  S.ball = {x:m.start.x, y:m.start.y};
+  S.exit = {x:m.exit.x, y:m.exit.y};
+  S.start = {x:m.start.x, y:m.start.y};
+  S.trail = [{x:S.ball.x, y:S.ball.y, src:'start'}];
+  S.steps = 0;
+  S.dist = bfsDist(m);
+  S.face = [1,0];
+  V.bx = S.ball.x; V.by = S.ball.y;
+  resetAgent();
+  $('mapTitle').textContent = title;
+  $('overlay').classList.remove('show');
+  resizeCanvas();
+  draw();
+  updateSteps();
+  updateProbs();
+}
+
+function updateSteps(){
+  $('stepCount').textContent = S.steps;
+}
+
+// 从某格出发、"通往出口的最短方向"；没有则返回 -1
+function bestDirFrom(x, y){
+  const d0 = S.dist[y]?.[x];
+  if(d0 === undefined || d0 <= 0) return -1;
+  for(let d=0; d<4; d++){
+    const [dx,dy] = DIRS[d];
+    const nx = x+dx, ny = y+dy;
+    if(!inBounds(S.maze,nx,ny)) continue;
+    if(S.dist[ny][nx] === d0-1 && canMove(S.maze,x,y,d)) return d;
+  }
+  return -1;
+}
+
+function tryMove(dir){
+  if(S.mode !== 'manual' || S.busy) return;
+  const m = S.maze;
+  const {x,y} = S.ball;
+  if(!canMove(m,x,y,dir)) return;
+
+  // 采集样本：你负责把小球走到尽可能多的格子，程序把该格"通往出口的最短方向"记为标签。
+  // 这样即使中途走回头路，也不会产生互相矛盾的标签。
+  if(!m._sampled) m._sampled = new Set();
+  const key = x + ',' + y;
+  if(!m._sampled.has(key) && S.samples.length < 20000){
+    const label = bestDirFrom(x, y);
+    if(label >= 0){
+      m._sampled.add(key);
+      S.samples.push({ f: featuresAt(m, x, y, S.exit.x, S.exit.y), label });
+      updateStats();
+    }
+  }
+
+  const [dx,dy] = DIRS[dir];
+  const nx = x+dx, ny = y+dy;
+
+  S.ball = {x:nx, y:ny};
+  S.steps++;
+  S.face = [dx, dy];
+  S.trail.push({x:nx, y:ny, src:'manual'});
+  if(S.trail.length > 4000) S.trail.shift();
+
+  animateBall(nx, ny);
+  updateSteps();
+  updateProbs();
+  checkWin();
+}
+
+function checkWin(){
+  if(S.ball.x === S.exit.x && S.ball.y === S.exit.y){
+    const wasSmart = S.mode === 'smart';
+    if(S.mode === 'manual') S.mapsCount++;
+    updateStats();
+    if(wasSmart){
+      showBanner('智能模型到达终点！',
+        `${S.steps} 步 · 网络 ${AGENT.counts.net} / 纠偏 ${AGENT.counts.mem} / 规划器 ${AGENT.counts.plan}`, 3200);
+    } else {
+      showBanner('找到出口！', `用了 ${S.steps} 步 · 共采集 ${S.samples.length} 条样本`);
+    }
+    stopAI();
+    setMode('manual');
+    return true;
+  }
+  return false;
+}
+
+let bannerTimer = null;
+function showBanner(big, small, ms = 2200){
+  $('bannerBig').textContent = big;
+  $('bannerSmall').textContent = small;
+  $('overlay').classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(()=>$('overlay').classList.remove('show'), ms);
+}
+
+function resetBall(){
+  stopAI();
+  S.ball = {x:S.start.x, y:S.start.y};
+  S.trail = [{x:S.ball.x, y:S.ball.y, src:'start'}];
+  S.steps = 0;
+  S.face = [1,0];
+  V.bx = S.ball.x; V.by = S.ball.y;
+  resetAgent();
+  $('overlay').classList.remove('show');
+  updateSteps(); draw(); updateProbs();
+}
+
+/* ============================================================
+   10. AI 试走
+   ============================================================ */
+function stopAI(){
+  if(S.aiTimer){ clearTimeout(S.aiTimer); S.aiTimer = null; }
+}
+
+function aiStep(){
+  if(S.mode !== 'ai' || !S.net) return;
+  const m = S.maze, {x,y} = S.ball;
+  const legal = [0,1,2,3].filter(d => canMove(m,x,y,d));
+  if(!legal.length) return;
+
+  const f = featuresAt(m, x, y, S.exit.x, S.exit.y);
+  const {h, p} = forward(S.net, f);
+  let best = legal[0];
+  for(const d of legal) if(p[d] > p[best]) best = d;
+
+  S.face = DIRS[best];
+  const [dx,dy] = DIRS[best];
+  S.ball = {x:x+dx, y:y+dy};
+  S.steps++;
+  S.trail.push({x:S.ball.x, y:S.ball.y, src:'net'});
+  animateBall(S.ball.x, S.ball.y);
+  updateSteps();
+  renderProbs(p, legal);
+  renderActivations(h);
+
+  if(checkWin()) return;
+
+  const limit = m.size * m.size * 2;
+  if(S.steps > limit){
+    showBanner('走出了上限步数', `网络没能找到出口（${S.steps} 步），试试多采集数据或增加隐藏神经元`, 2600);
+    stopAI(); setMode('manual');
+    return;
+  }
+  S.aiTimer = setTimeout(aiStep, 130);
+}
+
+function startAI(){
+  if(!S.net){ showBanner('还没有训练好的网络', '先采集数据并点击"开始训练"', 2000); return; }
+  stopAI();
+  setMode('ai');
+  aiStep();
+}
+
+/* ============================================================
+   10.5 智能导航模型：神经网络策略 + 记忆防循环 + 规划器兜底
+   ============================================================ */
+const AGENT = {
+  visit: new Map(),      // "x,y" -> 访问次数
+  prev: null,            // 上一步位置
+  noProgress: 0,         // 连续未靠近出口的步数
+  mode: 'policy',        // policy | planner
+  takeovers: 0,          // 规划器接管次数
+  counts: { net:0, mem:0, plan:0 }
+};
+
+function resetAgent(){
+  AGENT.visit = new Map();
+  AGENT.prev = null;
+  AGENT.noProgress = 0;
+  AGENT.mode = 'policy';
+  AGENT.takeovers = 0;
+  AGENT.counts = { net:0, mem:0, plan:0 };
+}
+
+// 神经网络打分 + 记忆修正，返回 {dir, src}
+function decideSmart(x, y, legal){
+  const m = S.maze;
+  const {p} = forward(S.net, featuresAt(m, x, y, S.exit.x, S.exit.y));
+
+  // 纯网络选择（仅在合法方向中）
+  let netBest = legal[0];
+  for(const d of legal) if(p[d] > p[netBest]) netBest = d;
+
+  let bestScore = -1e9, bestDir = netBest;
+  for(const d of legal){
+    const [dx,dy] = DIRS[d];
+    const nx = x+dx, ny = y+dy;
+    const visits = AGENT.visit.get(nx+','+ny) || 0;
+    let s = p[d];
+    s -= visits * 0.18;                                     // 去过的地方降权，抑制兜圈
+    if(visits === 0) s += 0.30;                             // 鼓励探新区域
+    if(AGENT.prev && AGENT.prev.x === nx && AGENT.prev.y === ny) s -= 0.45; // 抑制立刻回头
+    if(s > bestScore){ bestScore = s; bestDir = d; }
+  }
+  return { dir: bestDir, src: bestDir === netBest ? 'net' : 'mem', p };
+}
+
+function smartStep(){
+  if(S.mode !== 'smart' || !S.net) return;
+  const m = S.maze, {x,y} = S.ball;
+  const legal = [0,1,2,3].filter(d => canMove(m,x,y,d));
+  if(!legal.length) return;
+
+  const here = x+','+y;
+  AGENT.visit.set(here, (AGENT.visit.get(here)||0) + 1);
+
+  // 触发兜底：连续多步没靠近出口，或四周全是反复走过的格子
+  const allVisited = legal.every(d => {
+    const [dx,dy] = DIRS[d];
+    return (AGENT.visit.get((x+dx)+','+(y+dy)) || 0) >= 3;
+  });
+  if(AGENT.mode === 'policy' && (AGENT.noProgress > Math.max(12, Math.round(m.size*1.2)) || (allVisited && AGENT.noProgress > 6))){
+    AGENT.mode = 'planner';
+    AGENT.takeovers++;
+  }
+
+  let dir, src, probs = null;
+  if(AGENT.mode === 'planner'){
+    const bd = bestDirFrom(x, y);
+    dir = bd >= 0 ? bd : legal[0];
+    src = 'plan';
+  } else {
+    const r = decideSmart(x, y, legal);
+    dir = r.dir; src = r.src; probs = r.p;
+  }
+
+  const before = S.dist[y]?.[x] ?? -1;
+  const [dx,dy] = DIRS[dir];
+  const nx = x+dx, ny = y+dy;
+
+  S.face = [dx,dy];
+  S.ball = {x:nx, y:ny};
+  S.steps++;
+  S.trail.push({x:nx, y:ny, src});
+  AGENT.prev = {x, y};
+  AGENT.counts[src]++;
+
+  const after = S.dist[ny]?.[nx] ?? -1;
+  if(before >= 0 && after >= 0 && after < before) AGENT.noProgress = 0;
+  else AGENT.noProgress++;
+
+  animateBall(nx, ny);
+  updateSteps();
+  if(probs) renderProbs(probs, legal);
+  else updateProbs();
+  updateAgentStatus(src, dir);
+
+  if(checkWin()) return;
+
+  const limit = m.size * m.size * 2;
+  if(S.steps > limit){
+    showBanner('超出步数上限', `智能模型未能到达出口（${S.steps} 步）`, 2400);
+    stopAI(); setMode('manual');
+    return;
+  }
+  S.aiTimer = setTimeout(smartStep, src === 'plan' ? 45 : 80);
+}
+
+function startSmart(){
+  if(!S.net){ showBanner('还没有训练好的网络', '先采集数据并点击"开始训练"', 2000); return; }
+  stopAI();
+  resetAgent();
+  setMode('smart');
+  updateAgentStatus(null, null);
+  smartStep();
+}
+
+const SRC_NAME = {
+  net:  ['神经网络策略', ''],
+  mem:  ['记忆防循环', 'mem'],
+  plan: ['规划器接管', 'plan']
+};
+
+function updateAgentStatus(src, dir){
+  const box = $('agentStatus');
+  if(S.mode !== 'smart'){ box.hidden = true; return; }
+  box.hidden = false;
+  const [name, cls] = src ? SRC_NAME[src] : ['待命', ''];
+  $('agSrc').textContent = name;
+  $('agSrc').className = cls;
+  $('agDot').className = 'ag-dot ' + cls;
+  $('agMeta').textContent = dir === null || dir === undefined ? '' : '本步 → ' + DIR_NAME[dir];
+  $('agCounts').innerHTML =
+    `神经网络 <b style="color:var(--cyan)">${AGENT.counts.net}</b> · ` +
+    `记忆纠偏 <b style="color:var(--amber)">${AGENT.counts.mem}</b> · ` +
+    `规划器 <b style="color:var(--mint)">${AGENT.counts.plan}</b>` +
+    (AGENT.takeovers ? ` · 接管 ${AGENT.takeovers} 次` : '');
+}
+
+/* ============================================================
+   11. UI 更新
+   ============================================================ */
+function updateStats(){
+  $('statSamples').textContent = S.samples.length;
+  $('statAug').textContent = S.samples.length * 4;
+  $('statMaps').textContent = S.mapsCount;
+  const btn = $('btnTrain');
+  btn.disabled = S.samples.length < 4 || S.busy;
+  $('trainAdvice').textContent = S.samples.length < 4
+    ? '样本太少，先在迷宫里多走几步。'
+    : `已收集 ${S.samples.length} 条原始样本（增强后 ${S.samples.length*4} 条），可以开始训练。走遍更多格子效果更好。`;
+}
+
+let probEls = null;
+function buildProbList(){
+  const box = $('probList');
+  box.innerHTML = '';
+  probEls = [];
+  for(let d=0; d<4; d++){
+    const row = document.createElement('div');
+    row.className = 'prob';
+    row.innerHTML = `<span class="nm">${DIR_NAME[d]}</span><span class="bar"><i></i></span><span class="pc">—</span>`;
+    box.appendChild(row);
+    probEls.push({ row, bar: row.querySelector('i'), pc: row.querySelector('.pc') });
+  }
+}
+
+function renderProbs(p, legal){
+  if(!probEls) buildProbList();
+  let best = 0;
+  for(let k=1;k<4;k++) if(p[k] > p[best]) best = k;
+  for(let d=0; d<4; d++){
+    const e = probEls[d];
+    const ok = legal ? legal.includes(d) : true;
+    e.bar.style.width = (p[d]*100).toFixed(1) + '%';
+    e.pc.textContent = ok ? (p[d]*100).toFixed(1)+'%' : '墙';
+    e.row.classList.toggle('illegal', !ok);
+    e.row.classList.toggle('legal', ok);
+    e.row.classList.toggle('top', ok && d === best);
+  }
+}
+
+function updateProbs(){
+  if(!S.net){ 
+    if(probEls) probEls.forEach(e => { e.bar.style.width='0%'; e.pc.textContent='—'; e.row.className='prob'; });
+    return;
+  }
+  const m = S.maze;
+  const f = featuresAt(m, S.ball.x, S.ball.y, S.exit.x, S.exit.y);
+  const {h, p} = forward(S.net, f);
+  const legal = [0,1,2,3].filter(d => canMove(m,S.ball.x,S.ball.y,d));
+  renderProbs(p, legal);
+  renderActivations(h);
+}
+
+function renderActivations(h){
+  let box = $('actList');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'actList';
+    box.className = 'act-list';
+    $('probList').after(box);
+  }
+  if(box.childElementCount !== h.length){
+    box.innerHTML = '';
+    for(let i=0;i<h.length;i++) box.appendChild(document.createElement('i'));
+  }
+  const cells = box.children;
+  for(let i=0;i<h.length;i++){
+    cells[i].className = h[i] >= 0 ? 'pos' : 'neg';
+    cells[i].style.height = (7 + Math.abs(h[i])*15).toFixed(1) + 'px';
+  }
+}
+
+function setMode(mode){
+  S.mode = mode;
+  if(mode !== 'ai' && mode !== 'smart') stopAI();
+  $('tabManual').classList.toggle('on', mode === 'manual');
+  $('tabAI').classList.toggle('on', mode === 'ai');
+  $('tabSmart').classList.toggle('on', mode === 'smart');
+  $('modeChip').textContent = mode === 'smart' ? '智能导航' : mode === 'ai' ? '纯网络试走' : '数据采集';
+  $('modeChip').classList.toggle('ai', mode !== 'manual');
+  $('padTitle').textContent = mode === 'manual' ? '手动操控小球'
+                              : mode === 'ai' ? '网络正在控制小球' : '智能模型正在导航';
+  $('padHint').textContent =
+    mode === 'ai'
+      ? '网络根据当前状态输出四个方向的概率，取合法方向中概率最高的一个。测试阶段不再更新权重。'
+      : mode === 'smart'
+      ? '智能模型 = 神经网络策略 + 记忆防循环 + 规划器兜底。蓝色足迹是网络选的路，绿色足迹是规划器接管的路。'
+      : '用方向键 / WASD 移动，每次一格、不能穿墙。你负责把小球走到尽可能多的格子——每进入一个新位置，程序就记录下"这里该往出口哪边走"的训练样本。';
+  document.querySelectorAll('.key').forEach(k => k.disabled = mode !== 'manual');
+  updateAgentStatus(null, null);
+  updateProbs();
+}
+
+function drawLossChart(hist){
+  const cv = $('lossChart');
+  const c = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  c.clearRect(0,0,W,H);
+  if(!hist.length) return;
+  const maxL = Math.max(...hist.map(p=>p.loss), 0.2);
+  const minL = Math.min(...hist.map(p=>p.loss), 0);
+  // loss 曲线
+  c.strokeStyle = '#38bdf8'; c.lineWidth = 2.4; c.beginPath();
+  hist.forEach((p,i)=>{
+    const x = 8 + i/(Math.max(1,hist.length-1))*(W-16);
+    const y = H-10 - (p.loss-minL)/(maxL-minL||1)*(H-24);
+    i ? c.lineTo(x,y) : c.moveTo(x,y);
+  });
+  c.stroke();
+  // 准确率曲线
+  c.strokeStyle = '#4ade80'; c.lineWidth = 2; c.setLineDash([4,4]); c.beginPath();
+  hist.forEach((p,i)=>{
+    const x = 8 + i/(Math.max(1,hist.length-1))*(W-16);
+    const y = H-10 - p.acc*(H-24);
+    i ? c.lineTo(x,y) : c.moveTo(x,y);
+  });
+  c.stroke(); c.setLineDash([]);
+  c.fillStyle = '#8c9bb0'; c.font = '11px Consolas';
+  c.fillText('loss', 8, 14);
+  c.fillStyle = '#4ade80';
+  c.fillText('acc', 46, 14);
+}
+
+/* ============================================================
+   12. 事件绑定
+   ============================================================ */
+// —— 迷宫尺寸
+$('sizeRange').addEventListener('input', e => {
+  $('sizeVal').textContent = e.target.value;
+});
+$('sizeRange').addEventListener('change', e => {
+  newRandomMaze(+e.target.value);
+});
+
+function newRandomMaze(n){
+  stopAI();
+  const m = genMaze(n);
+  loadMaze(m, `随机迷宫 ${n}×${n}`);
+  feedback('');
+  setMode('manual');
+}
+
+$('btnRandom').addEventListener('click', () => newRandomMaze(+$('sizeRange').value));
+$('btnReset').addEventListener('click', resetBall);
+
+$('btnSample').addEventListener('click', () => {
+  const text = genCharMaze(15);
+  try{
+    const m = loadCharMap(text);
+    if(bfsDist(m)[m.start.y][m.start.x] < 0) throw new Error('生成的示例图不可达');
+    nudgeSizeSlider(m.size);
+    loadMaze(m, `示例地图 ${m.size}×${m.floor.length}`);
+    feedback('已载入示例字符地图（TXT 格式）。', 'ok');
+  }catch(err){ feedback('示例载入失败：' + err.message, 'err'); }
+});
+
+function nudgeSizeSlider(size){
+  const r = $('sizeRange');
+  r.value = clamp(size, +r.min, +r.max);
+  $('sizeVal').textContent = r.value;
+}
+
+// —— 上传 TXT
+$('btnUpload').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const m = loadCharMap(String(reader.result));
+      const d = bfsDist(m);
+      if(d[m.start.y][m.start.x] < 0) throw new Error('出口不可达，请检查地图');
+      nudgeSizeSlider(m.size);
+      loadMaze(m, `上传地图 ${m.size}×${m.floor.length}`);
+      feedback(`载入成功：${m.size}×${m.floor.length}，最短路 ${d[m.start.y][m.start.x]} 步。`, 'ok');
+      setMode('manual');
+    }catch(err){
+      feedback('解析失败：' + err.message, 'err');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+function feedback(msg, type){
+  const el = $('uploadFeedback');
+  if(!msg){ el.hidden = true; return; }
+  el.hidden = false;
+  el.textContent = msg;
+  el.className = 'inline-note ' + (type || '');
+}
+
+// —— 提示路径
+$('showHint').addEventListener('change', e => {
+  S.showHint = e.target.checked;
+  draw();
+});
+
+// —— 方向键
+document.querySelectorAll('.key').forEach(k => {
+  k.addEventListener('click', () => tryMove(+k.dataset.dir));
+});
+
+// —— 键盘
+window.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT') return;
+  const map = { ArrowUp:0, ArrowDown:1, ArrowLeft:2, ArrowRight:3,
+                w:0, s:1, a:2, d:3, W:0, S:1, A:2, D:3 };
+  if(!(e.key in map)) return;
+  e.preventDefault();
+  if(S.mode === 'manual') tryMove(map[e.key]);
+});
+
+// —— 清空样本
+$('btnClearData').addEventListener('click', () => {
+  S.samples = [];
+  S.mapsCount = 0;
+  updateStats();
+  $('trainAdvice').textContent = '样本已清空。';
+});
+
+// —— 隐藏层数量
+$('hidRange').addEventListener('input', e => {
+  $('hidVal').textContent = e.target.value;
+  $('netShape').textContent = `${F_DIM} → ${e.target.value} → 4`;
+  S.net = null;
+  $('tabAI').disabled = true;
+  $('tabSmart').disabled = true;
+  setMode('manual');
+});
+
+// —— 训练
+$('btnTrain').addEventListener('click', async () => {
+  if(S.busy || S.samples.length < 4) return;
+  S.busy = true;
+  stopAI();
+  setMode('manual');
+  $('btnTrain').disabled = true;
+  $('trainAdvice').textContent = '训练中…请不要切换迷宫';
+
+  const epochs = 300;
+  try{
+    const res = await trainNetwork(epochs, (ep, total, loss, acc, hist) => {
+      const pct = Math.round(ep/total*100);
+      $('trainBar').style.width = pct + '%';
+      $('trainPct').textContent = pct + '%';
+      $('trainEpoch').textContent = `${ep} / ${total} epoch · loss ${loss.toFixed(3)}`;
+      drawLossChart(hist);
+    });
+    S.net = res.net;
+    const finalLoss = res.hist[res.hist.length-1].loss;
+    const finalAcc = res.hist[res.hist.length-1].acc;
+    $('trainAdvice').innerHTML =
+      `训练完成：准确率 <b style="color:var(--mint)">${(finalAcc*100).toFixed(1)}%</b>，` +
+      `loss <b>${finalLoss.toFixed(3)}</b>。可以切到"纯网络试走"或"智能导航"。`;
+    $('tabAI').disabled = false;
+    $('tabSmart').disabled = false;
+    setMode('manual');
+    updateProbs();
+    showBanner('训练完成', `准确率 ${(finalAcc*100).toFixed(1)}% · 试试"智能导航 ★"`, 2200);
+  }catch(err){
+    console.error(err);
+    $('trainAdvice').textContent = '训练失败：' + err.message;
+  }finally{
+    S.busy = false;
+    updateStats();
+  }
+});
+
+// —— 模式切换
+$('tabManual').addEventListener('click', () => { stopAI(); setMode('manual'); });
+$('tabAI').addEventListener('click', startAI);
+$('tabSmart').addEventListener('click', startSmart);
+
+// —— 窗口缩放
+let rzTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(() => {
+    if(!S.maze) return;
+    resizeCanvas();
+    draw();
+  }, 120);
+});
+
+/* ============================================================
+   13. 初始化
+   ============================================================ */
+(function init(){
+  buildProbList();
+  $('netShape').textContent = `${F_DIM} → 3 → 4`;
+  newRandomMaze(36);
+  updateStats();
+  setMode('manual');
+})();
+</script>
+</body>
+</html>

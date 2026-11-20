@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>小线虫闯迷宫 · 训练你的第一个神经网络</title>
+<style>
+  /* ===== 深色高级主题：近黑深豆绿底 + 荧光绿强调 + 玻璃质感 ===== */
+  :root {
+    --bg-0:    #0A1208;    /* 主底：近黑深豆绿 */
+    --bg-1:    #14200E;    /* 次级底 */
+    --bg-2:    #1C2E14;    /* 暗色豆绿 */
+    --panel-bg:rgba(20,32,14,.72);  /* 毛玻璃面板 */
+    --panel-border:rgba(130,180,90,.22);
+    --panel-line:rgba(130,180,90,.35);
+
+    --ink:         #E4F0D8;  /* 主文字：暖白绿 */
+    --ink-soft:    #A8C494;  /* 次级文字 */
+    --ink-muted:   #6F8E5A;  /* 最弱文字 */
+
+    --neon:        #8FD060;  /* 荧光绿强调 */
+    --neon-deep:   #6BB045;  /* 深荧光 */
+    --neon-soft:   #B5E890;  /* 柔荧光 */
+
+    --accent:      #8FD060;
+    --accent-glow: #8FD060;
+    --shadow:      rgba(0,0,0,.35);
+    --shadow-deep: rgba(0,0,0,.55);
+
+    --stage-bg:    #0E1A0A;  /* 迷宫舞台 */
+    --wall:        #1F3418;
+    --wall-edge:   #2E4A24;
+    --passage:     #182812;
+    --start:       #6BB045;
+    --exit:        #8FD060;
+    --worm-body:   #8FD060;
+    --worm-body-2: #6BB045;
+    --worm-stroke: #14200E;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height:100%; }
+  body {
+    margin:0; padding:18px;
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(110,170,60,.18) 0%, transparent 45%),
+      radial-gradient(ellipse at 100% 100%, rgba(70,120,40,.15) 0%, transparent 40%),
+      linear-gradient(155deg, var(--bg-0) 0%, var(--bg-1) 55%, var(--bg-2) 100%);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  h1 {
+    text-align:center; font-size:24px; letter-spacing:4px;
+    margin: 2px 0 4px;
+    color: var(--neon-soft);
+    text-shadow: 0 0 22px rgba(143,208,96,.25), 0 1px 0 rgba(0,0,0,.6);
+    font-weight: 700;
+  }
+  .subtitle {
+    text-align:center; font-size:12.5px; color:var(--ink-muted);
+    margin-bottom: 16px; letter-spacing: 1px;
+  }
+
+  .outer { max-width:1280px; margin:0 auto; }
+  .grid { display:grid; gap:14px; grid-template-columns: 440px 1fr; }
+  @media (max-width:960px){ .grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    border-radius: 14px;
+    padding: 16px 18px;
+    border: 1px solid var(--panel-border);
+    box-shadow: 0 6px 22px var(--shadow), inset 0 1px 0 rgba(143,208,96,.07);
+  }
+  .panel h2 {
+    margin:0 0 12px; font-size:14.5px; color:var(--neon-soft);
+    border-bottom: 1px solid rgba(130,180,90,.25);
+    padding-bottom: 8px;
+    display:flex; align-items:center; gap:10px;
+    letter-spacing: .5px;
+  }
+  .panel h2 .num {
+    width:22px; height:22px; border-radius:50%;
+    background: linear-gradient(135deg, var(--neon-deep), #3E6F26);
+    color:#0A1208; font-size:12px;
+    display:inline-flex; align-items:center; justify-content:center;
+    font-weight:800;
+    box-shadow: 0 0 10px rgba(143,208,96,.45);
+  }
+
+  .canvas-wrap {
+    background: linear-gradient(180deg, #0C1708, #101C0C);
+    border: 1.5px solid rgba(143,208,96,.35);
+    border-radius: 12px;
+    display:flex; align-items:center; justify-content:center;
+    padding: 14px; min-height: 380px;
+    box-shadow: inset 0 0 40px rgba(0,0,0,.5), 0 0 20px rgba(143,208,96,.08);
+  }
+  canvas {
+    image-rendering: pixelated;
+    border-radius: 8px;
+    box-shadow: 0 0 0 1px rgba(143,208,96,.25);
+  }
+
+  .ctrl-row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; align-items:center; }
+  button {
+    border: 1px solid rgba(143,208,96,.45);
+    background: linear-gradient(180deg, #3E6F26, #2A4F18);
+    color: #E4F0D8;
+    cursor:pointer; font-size:12.5px; font-weight:700;
+    padding:9px 16px; border-radius: 8px;
+    transition: all .18s ease;
+    letter-spacing: .3px;
+    box-shadow: 0 2px 6px rgba(0,0,0,.4), inset 0 1px 0 rgba(190,230,140,.25);
+  }
+  button:hover {
+    background: linear-gradient(180deg, #4E8A2E, #3A6520);
+    box-shadow: 0 4px 10px rgba(0,0,0,.5), 0 0 14px rgba(143,208,96,.28), inset 0 1px 0 rgba(190,230,140,.35);
+    transform: translateY(-1px);
+  }
+  button:active { transform: scale(.97) translateY(0); }
+  button:disabled {
+    background: #1F2A1C; border-color: rgba(111,142,90,.3);
+    cursor:not-allowed; opacity:.5; box-shadow: none; color: var(--ink-muted);
+  }
+  button.ghost {
+    background: transparent; color: var(--neon); border: 1px dashed rgba(143,208,96,.45);
+    box-shadow: none;
+  }
+  button.ghost:hover {
+    background: rgba(143,208,96,.08); color: var(--neon-soft);
+    box-shadow: 0 0 12px rgba(143,208,96,.25); border-style: solid;
+  }
+
+  .size-input { display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink-soft); }
+  .size-input input[type=number] {
+    width:60px; padding:6px 8px;
+    border:1px solid rgba(143,208,96,.35); border-radius:6px;
+    font-size:13px; color: var(--neon-soft);
+    background: rgba(10,18,8,.6); outline:none;
+  }
+  .size-input input[type=number]:focus { border-color: var(--neon); box-shadow: 0 0 8px rgba(143,208,96,.4); }
+
+  .stepper {
+    display:flex; justify-content:center; gap:10px; margin-bottom:16px;
+  }
+  .stepper button {
+    flex:1; max-width:200px; padding:12px 8px;
+    background: rgba(20,32,14,.5);
+    color: var(--ink-muted);
+    border: 1px solid rgba(130,180,90,.2);
+    box-shadow: none;
+    border-radius: 10px;
+    font-size:13px; font-weight:600; letter-spacing: .5px;
+  }
+  .stepper button:hover:not(.active):not(.done) {
+    background: rgba(30,48,20,.6); color: var(--ink-soft);
+    border-color: rgba(143,208,96,.4);
+    transform: none; box-shadow: 0 0 10px rgba(143,208,96,.15);
+  }
+  .stepper button.active {
+    background: linear-gradient(135deg, #3E6F26, #6BB045);
+    color: #0A1208; font-weight: 800;
+    border-color: var(--neon);
+    box-shadow: 0 0 18px rgba(143,208,96,.5), 0 4px 12px rgba(0,0,0,.5);
+  }
+  .stepper button.done {
+    background: rgba(107,176,69,.15);
+    color: var(--neon);
+    border-color: rgba(143,208,96,.3);
+  }
+
+  .pill-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .pill {
+    padding:4px 12px; border-radius:20px; font-size:11.5px; font-weight:600;
+    background: rgba(30,48,20,.5);
+    color: var(--ink-soft);
+    border:1px solid rgba(130,180,90,.25);
+    letter-spacing: .3px;
+  }
+  .pill.ok {
+    background: linear-gradient(135deg, #3E6F26, #6BB045);
+    color: #0A1208; font-weight:700;
+    border-color: var(--neon);
+    box-shadow: 0 0 10px rgba(143,208,96,.35);
+  }
+  .pill.warn {
+    background: rgba(60,20,20,.6); color: #F4B0B0;
+    border-color: rgba(200,80,80,.4);
+  }
+
+  .file-drop {
+    border:2px dashed rgba(143,208,96,.35); border-radius:10px; padding:16px;
+    text-align:center; cursor:pointer; font-size:12px; color:var(--ink-muted);
+    transition: all .2s;
+    background: rgba(20,32,14,.3);
+  }
+  .file-drop:hover {
+    border-color: var(--neon); background: rgba(143,208,96,.06);
+    color: var(--neon-soft); box-shadow: 0 0 14px rgba(143,208,96,.15);
+  }
+  .file-drop input { display:none; }
+  .file-drop.err {
+    border-color: rgba(200,80,80,.6); background: rgba(60,20,20,.3);
+    color: #F4B0B0; font-size:11.5px; border-style: solid;
+  }
+  .file-drop.ok {
+    border-color: var(--neon); background: rgba(143,208,96,.1);
+    color: var(--neon-soft); font-weight:700; border-style: solid;
+  }
+
+  .log-box {
+    background: rgba(10,18,8,.55);
+    border:1px solid rgba(130,180,90,.2);
+    border-radius:8px;
+    padding:10px 12px;
+    font-family:"Consolas","Menlo",monospace; font-size:11.5px; line-height:1.7;
+    max-height:170px; overflow-y:auto;
+    color: var(--ink-soft); margin-top:10px;
+  }
+  .log-box::-webkit-scrollbar { width:6px; }
+  .log-box::-webkit-scrollbar-thumb { background: rgba(143,208,96,.3); border-radius:3px; }
+  .log-box::-webkit-scrollbar-track { background: transparent; }
+  .log-box .row { padding:1px 0; }
+  .log-box .row.good { color: var(--neon); }
+  .log-box .row.bad { color: #F4B0B0; font-weight:600; }
+
+  .progress-bar {
+    height:12px; background: rgba(10,18,8,.6);
+    border-radius:8px; overflow:hidden;
+    border:1px solid rgba(130,180,90,.25); margin-top:10px;
+  }
+  .progress-bar > div {
+    height:100%;
+    background: linear-gradient(90deg, #2A4F18, var(--neon) 70%, var(--neon-soft));
+    width:0; transition:width .15s;
+    box-shadow: 0 0 10px rgba(143,208,96,.5);
+  }
+
+  .legend {
+    display:flex; gap:12px; flex-wrap:wrap; font-size:11px; color:var(--ink-muted);
+    margin-top:10px;
+  }
+  .legend span { display:inline-flex; align-items:center; gap:5px; }
+  .swatch { width:14px; height:14px; border-radius:3px; display:inline-block;
+    border:1px solid rgba(130,180,90,.3); }
+
+  .hint {
+    font-size:11.5px; color:var(--ink-muted);
+    padding:8px 10px; background: rgba(30,48,20,.4);
+    border-radius:8px; margin-top:10px; line-height:1.7;
+    border:1px dashed rgba(143,208,96,.25);
+  }
+
+  .loss-canvas {
+    width:100%; height:120px;
+    background: rgba(10,18,8,.5);
+    border:1px solid rgba(130,180,90,.25);
+    border-radius:8px; margin-top:10px;
+  }
+
+  .dir-indicator {
+    display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-top:12px;
+  }
+  .dir-indicator .cell {
+    background: rgba(30,48,20,.45);
+    border-radius:8px; padding:10px 4px; text-align:center;
+    font-size:11px; color:var(--ink-muted);
+    border:1px solid rgba(130,180,90,.2);
+    transition: all .18s;
+  }
+  .dir-indicator .cell.best {
+    background: linear-gradient(135deg, #3E6F26, #6BB045);
+    color: #0A1208; font-weight:700;
+    border-color: var(--neon);
+    box-shadow: 0 0 12px rgba(143,208,96,.45);
+  }
+  .dir-indicator .prob {
+    display:block; font-size:17px; font-weight:800;
+    color: var(--neon); text-shadow: 0 0 8px rgba(143,208,96,.35);
+  }
+  .dir-indicator .cell.best .prob { color: #0A1208; text-shadow: none; }
+
+  .phase { display:none; }
+  .phase.active { display:block; }
+
+  .net-diagram {
+    font-family:"Consolas","Menlo",monospace; font-size:11px;
+    background: rgba(10,18,8,.5);
+    padding:10px; border-radius:8px; color:var(--ink-soft);
+    border:1px dashed rgba(143,208,96,.25);
+    margin-top:10px; line-height:1.9;
+  }
+  .net-diagram b { color: var(--neon); text-shadow: 0 0 6px rgba(143,208,96,.3); }
+
+  hr { border:none; border-top:1px dashed rgba(130,180,90,.25); margin:16px 0; }
+</style>
+</head>
+<body>
+
+<h1>🐛 小线虫闯迷宫 · 训练你的第一个神经网络</h1>
+<p class="subtitle">三阶段工作流：① 准备迷宫 → ② 采集数据 + 训练 → ③ 模型自主通关</p>
+
+<!-- 阶段切换 -->
+<div class="outer">
+<div class="stepper">
+  <button id="step1" class="active" onclick="enterPhase('prepare')">① 准备迷宫</button>
+  <button id="step2"                 onclick="enterPhase('collect')">② 采集 & 训练</button>
+  <button id="step3"                 onclick="enterPhase('test')">③ 模型测试</button>
+</div>
+</div>
+
+<div class="grid outer">
+  <!-- ======= 左栏：控制面板 ======= -->
+  <div>
+
+    <!-- ========== 阶段1：准备迷宫 ========== -->
+    <div class="phase active" id="phase-prepare">
+      <div class="panel">
+        <h2><span class="num">1</span>生成或上传迷宫</h2>
+        <div class="size-input">
+          迷宫尺寸：
+          <input type="number" id="mazeSize" min="5" max="41" step="2" value="24">
+          <span style="font-size:11px;color:var(--ink-muted)">（必须为奇数）</span>
+        </div>
+        <div class="ctrl-row">
+          <button onclick="genMaze()">🎲 随机生成有解迷宫</button>
+        </div>
+
+        <div class="hint">
+          也可以上传 TXT 地图文件，格式说明：每行 n 个字符（n×n 正方形），<br>
+          <code>#</code> 墙壁 &nbsp; <code>.</code> 通道 &nbsp; <code>S</code> 起点 &nbsp; <code>E</code> 出口<br>
+          必须恰好一个 S 和一个 E，且保证有解。
+        </div>
+
+        <label class="file-drop" id="fileDrop">
+          <div>📂 点击上传 .txt 迷宫文件</div>
+          <input type="file" accept=".txt" id="fileInput" onchange="handleUpload(this)">
+        </label>
+        <div class="ctrl-row">
+          <button class="ghost" onclick="loadExample()">📋 加载示例迷宫</button>
+        </div>
+
+        <div class="pill-row">
+          <span class="pill" id="mazeStats">尺寸：— 起点：— 出口：—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 阶段2：采集 & 训练 ========== -->
+    <div class="phase" id="phase-collect">
+      <div class="panel">
+        <h2><span class="num">2</span>采集训练数据</h2>
+        <div class="hint">
+          🎮 用 <b>方向键 ↑↓←→</b>（或 WASD）控制小线虫走到出口 E。<br>
+          每走一步都会记录 (当前位置, 该往哪走) 作为训练样本。<br>
+          可以随时点"换张地图"生成新迷宫继续采集，样本会累积。
+        </div>
+        <div class="ctrl-row">
+          <button onclick="startCollect()" id="btnStartCollect">▶ 开始新一轮采集</button>
+          <button class="ghost" onclick="resetCollect()">🔄 重置起点</button>
+        </div>
+        <div class="pill-row">
+          <span class="pill ok" id="sampleCount">已采集样本：0</span>
+          <span class="pill" id="pathLen">本轮步数：0</span>
+        </div>
+
+        <hr>
+        <h2><span class="num">3</span>训练神经网络</h2>
+        <div class="size-input">
+          隐藏层神经元数：
+          <input type="number" id="hiddenSize" min="1" max="20" step="1" value="3">
+        </div>
+        <div class="ctrl-row">
+          <button onclick="startTrain()" id="btnTrain">🧠 开始训练</button>
+          <button class="ghost" onclick="stopTrain()" id="btnStopTrain" disabled>⏹ 停止</button>
+        </div>
+        <div class="net-diagram" id="netInfo">
+          网络结构：<b>7 → 隐藏 → 4</b><br>
+          输入 (7 维)：canUp / canDown / canLeft / canRight + 到出口的相对坐标 dx,dy + 是否访问过<br>
+          输出 (4 维)：softmax 四方向概率
+        </div>
+        <div class="progress-bar"><div id="trainProgress"></div></div>
+        <div class="pill-row">
+          <span class="pill" id="lossPill">Loss：—</span>
+          <span class="pill" id="accPill">准确率：—</span>
+          <span class="pill" id="epochPill">Epoch：0</span>
+        </div>
+        <canvas class="loss-canvas" id="lossChart" width="380" height="110"></canvas>
+      </div>
+    </div>
+
+    <!-- ========== 阶段3：模型测试 ========== -->
+    <div class="phase" id="phase-test">
+      <div class="panel">
+        <h2><span class="num">4</span>模型自主测试</h2>
+        <div class="hint">
+          🧪 训练好的 MLP 现在要自己决定方向！<br>
+          它不能再学习，只能用学到的东西通关。点"测试"看看它的表现吧。
+        </div>
+        <div class="ctrl-row">
+          <button onclick="genTestMaze()">🎲 生成新迷宫测试</button>
+          <button onclick="runTest()" id="btnRunTest">▶ 让模型跑</button>
+          <button class="ghost" onclick="stopTest()" id="btnStopTest" disabled>⏹ 停止</button>
+        </div>
+        <div class="pill-row">
+          <span class="pill ok" id="testResult">等待测试...</span>
+          <span class="pill" id="testStep">步数：0</span>
+        </div>
+        <div class="dir-indicator" id="dirIndicator">
+          <div class="cell"><span class="prob" id="pU">—</span>↑ 上</div>
+          <div class="cell"><span class="prob" id="pD">—</span>↓ 下</div>
+          <div class="cell"><span class="prob" id="pL">—</span>← 左</div>
+          <div class="cell"><span class="prob" id="pR">—</span>→ 右</div>
+        </div>
+        <div class="log-box" id="testLog"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======= 右栏：画布 ======= -->
+  <div>
+    <div class="panel">
+      <h2>🗺️ 迷宫画布</h2>
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="mazeCanvas" width="720" height="540"></canvas>
+      </div>
+      <div class="legend">
+        <span><span class="swatch" style="background:#2B3E24"></span>墙壁 #</span>
+        <span><span class="swatch" style="background:#fff"></span>通道 .</span>
+        <span><span class="swatch" style="background:#9DB285"></span>起点 S</span>
+        <span><span class="swatch" style="background:#1A2616;opacity:.9"></span>出口 E</span>
+        <span><span class="swatch" style="background:#3A5230;border-radius:50%"></span>小线虫</span>
+        <span><span class="swatch" style="background:#6F8E5A"></span>已访问</span>
+      </div>
+      <div class="log-box" id="mainLog">
+        <div class="row">👋 欢迎！先在"准备迷宫"里生成或加载一张地图吧。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   一、迷宫：数据结构 + 随机生成(DFS) + 上传解析 + 验证
+   maze[y][x] : 0 通道, 1 墙
+   start = {x,y}, exit = {x,y}
+   ============================================================ */
+let maze = null;
+let start = null, exit = null;
+let worm = null;         // {x,y}
+let visited = null;      // 访问记录（训练阶段玩家走过的）
+let trainPath = [];      // 当前采集的轨迹 [(x,y), ...]
+
+function genMaze() {
+  stopCollect();  // 换迷宫前必须停掉进行中的采集
+  const n = clampInt(parseInt(document.getElementById("mazeSize").value)||24, 5, 41);
+  const size = n % 2 === 0 ? n + 1 : n;
+  document.getElementById("mazeSize").value = size;
+
+  // 全墙起步
+  const m = Array.from({length:size}, () => Array(size).fill(1));
+
+  // DFS 回溯打通：从 (1,1) 开始，每次跳 2 格
+  const stack = [[1,1]];
+  m[1][1] = 0;
+  while (stack.length) {
+    const [cx,cy] = stack[stack.length-1];
+    const dirs = shuffle([[0,-2],[0,2],[-2,0],[2,0]]);
+    let carved = false;
+    for (const [dx,dy] of dirs) {
+      const nx = cx+dx, ny = cy+dy;
+      if (nx>0 && nx<size-1 && ny>0 && ny<size-1 && m[ny][nx]===1) {
+        m[cy + dy/2][cx + dx/2] = 0;  // 打通中间墙
+        m[ny][nx] = 0;
+        stack.push([nx,ny]);
+        carved = true; break;
+      }
+    }
+    if (!carved) stack.pop();
+  }
+
+  // 找两个最远的通道点做 S/E（BFS 找最远）
+  const dist = Array.from({length:size}, ()=>Array(size).fill(-1));
+  const q = [[1,1]]; dist[1][1] = 0;
+  let far = [1,1];
+  while (q.length) {
+    const [cx,cy] = q.shift();
+    for (const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+      const nx = cx+dx, ny = cy+dy;
+      if (nx>=0 && ny>=0 && nx<size && ny<size && m[ny][nx]===0 && dist[ny][nx]===-1) {
+        dist[ny][nx] = dist[cy][cx]+1;
+        if (dist[ny][nx] > dist[far[1]][far[0]]) far = [nx,ny];
+        q.push([nx,ny]);
+      }
+    }
+  }
+
+  maze = m;
+  start = {x:1, y:1};
+  exit = {x: far[0], y: far[1]};
+  worm = {x: start.x, y: start.y};
+  visited = Array.from({length:size}, ()=>Array(size).fill(0));
+  trainPath = [];
+
+  drawMaze();
+  updateStats();
+  log(`✅ 生成 ${size}×${size} 迷宫，起点 (${start.x},${start.y}) 出口 (${exit.x},${exit.y}) 距离 ${dist[far[1]][far[0]]}`, 'good');
+}
+
+function parseMazeText(text) {
+  stopCollect();  // 换地图前必须停掉进行中的采集
+  const lines = text.split(/\r?\n/).map(l=>l.trimEnd()).filter(l=>l.length>0);
+  const n = lines.length;
+  if (n < 3) throw new Error("地图太小了！至少 3×3");
+  if (!lines.every(l => l.length === n)) throw new Error("地图必须是正方形（每行 n 个字符）");
+
+  const m = Array.from({length:n}, ()=>Array(n).fill(1));
+  let s=null, e=null;
+  for (let y=0; y<n; y++) {
+    for (let x=0; x<n; x++) {
+      const c = lines[y][x];
+      if (c === '#') m[y][x] = 1;
+      else if (c === '.') m[y][x] = 0;
+      else if (c === 'S') { m[y][x] = 0; if (s) throw new Error("只能有一个 S"); s = {x,y}; }
+      else if (c === 'E') { m[y][x] = 0; if (e) throw new Error("只能有一个 E"); e = {x,y}; }
+      else throw new Error(`第 ${y+1} 行有非法字符："${c}"（只能用 # . S E）`);
+    }
+  }
+  if (!s || !e) throw new Error("必须同时有 S 和 E");
+
+  // BFS 检查连通性
+  const dist = Array.from({length:n}, ()=>Array(n).fill(-1));
+  const q = [[s.x, s.y]]; dist[s.y][s.x] = 0;
+  while (q.length) {
+    const [cx,cy] = q.shift();
+    for (const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+      const nx=cx+dx, ny=cy+dy;
+      if (nx>=0&&ny>=0&&nx<n&&ny<n && m[ny][nx]===0 && dist[ny][nx]===-1) {
+        dist[ny][nx] = dist[cy][cx]+1;
+        q.push([nx,ny]);
+      }
+    }
+  }
+  if (dist[e.y][e.x] === -1) throw new Error("起点 S 到出口 E 不连通！地图无解");
+
+  maze = m; start = s; exit = e;
+  worm = {x: s.x, y: s.y};
+  visited = Array.from({length:n}, ()=>Array(n).fill(0));
+  trainPath = [];
+  drawMaze(); updateStats();
+  log(`✅ 解析成功 ${n}×${n} 地图，起点到出口距离 ${dist[e.y][e.x]}`, 'good');
+}
+
+function handleUpload(input) {
+  const drop = document.getElementById("fileDrop");
+  const f = input.files[0]; if (!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      parseMazeText(ev.target.result);
+      drop.className = "file-drop ok";
+      drop.textContent = "✅ 文件加载成功：" + f.name;
+    } catch(err) {
+      drop.className = "file-drop err";
+      drop.textContent = "❌ 格式错误：" + err.message;
+    }
+  };
+  reader.readAsText(f);
+}
+
+function loadExample() {
+  // 11×11 示例迷宫
+  const example = [
+    "###########",
+    "#S...#....#",
+    "#.##.#.##.#",
+    "#.##.#..#.#",
+    "#.##.##.#.#",
+    "#....#....#",
+    "####.####.#",
+    "#....#....#",
+    "#.##.#.##.#",
+    "#.#......E#",
+    "###########"
+  ].join('\n');
+  parseMazeText(example);
+  log("📋 已加载 11×11 示例迷宫", 'good');
+}
+
+/* ============================================================
+   二、Canvas 绘制
+   ============================================================ */
+/* ==== 动画系统 ==== */
+let moveAnim = {
+  // squash&stretch：每次移动时计数递减，影响身体压缩/伸长系数
+  squashFrames: 0,
+  squashPhase: 0,  // 0-1：0=正圆，0.5=最短(squash)，1=伸长(stretch)
+  // 身体波浪：持续时间戳
+  t: 0,
+  // 上一次方向（用来决定身体朝向）
+  lastDir: -1,
+  // 上一个位置（做平滑插值用）
+  prevWorm: null,
+  targetWorm: null,
+  moveStart: 0,     // 本次移动的起始时间戳
+  moveDur: 160      // 平滑移动持续 ms
+};
+let animRAF = null;
+function startAnimLoop() {
+  if (animRAF) return;
+  const tick = () => {
+    moveAnim.t += 0.04;
+    drawMaze();
+    animRAF = requestAnimationFrame(tick);
+  };
+  animRAF = requestAnimationFrame(tick);
+}
+function stopAnimLoop() {
+  if (animRAF) cancelAnimationFrame(animRAF);
+  animRAF = null;
+}
+function triggerMoveAnim(dir) {
+  // dir: 0上 1下 2左 3右
+  moveAnim.squashFrames = 12;        // 12 帧 squash&stretch
+  moveAnim.squashPhase = 0;
+  moveAnim.lastDir = dir;
+  startAnimLoop();
+}
+
+function drawMaze() {
+  if (!maze) return;
+  const n = maze.length;
+  const cvs = document.getElementById("mazeCanvas");
+  const wrap = document.getElementById("canvasWrap");
+  const W = wrap.clientWidth - 28;
+  const maxH = Math.max(320, wrap.clientHeight - 28);
+  const cell = Math.max(12, Math.min(Math.floor(W/n), Math.floor(maxH/n)));
+  const size = cell * n;
+  // 只在尺寸变化时重设画布（避免每次 clear）
+  if (cvs.width !== size || cvs.height !== size) { cvs.width = size; cvs.height = size; }
+
+  const ctx = cvs.getContext("2d");
+
+  /* --- 1. 深色舞台底（通道格子） --- */
+  ctx.fillStyle = "#0E1A0A";
+  ctx.fillRect(0, 0, size, size);
+  // 微妙的格子纹理
+  ctx.fillStyle = "rgba(30,50,22,.35)";
+  for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
+    if (maze[y][x] === 0) ctx.fillRect(x*cell+1, y*cell+1, cell-2, cell-2);
+  }
+
+  /* --- 2. 墙壁：深豆绿填充 + 亮边 --- */
+  for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
+    if (maze[y][x] === 1) {
+      const px = x*cell, py = y*cell;
+      // 主体
+      ctx.fillStyle = "#1F3418";
+      ctx.fillRect(px, py, cell, cell);
+      // 顶部/左侧亮边：营造立体感
+      ctx.fillStyle = "#2E4A24";
+      ctx.fillRect(px, py, cell, 2);
+      ctx.fillRect(px, py, 2, cell);
+      // 底部/右侧稍暗的投影
+      ctx.fillStyle = "#14200E";
+      ctx.fillRect(px, py+cell-2, cell, 2);
+      ctx.fillRect(px+cell-2, py, 2, cell);
+    }
+  }
+
+  /* --- 3. 已访问路径：荧光绿半透明 + 发光 --- */
+  if (visited) {
+    for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
+      if (visited[y][x] === 1 && maze[y][x] === 0) {
+        ctx.fillStyle = "rgba(143,208,96,.12)";
+        ctx.fillRect(x*cell+2, y*cell+2, cell-4, cell-4);
+      }
+    }
+  }
+
+  /* --- 4. 起点 S（荧光绿胶囊） --- */
+  const sx = start.x*cell, sy = start.y*cell;
+  ctx.fillStyle = "#3E6F26";
+  roundRect(ctx, sx+2, sy+2, cell-4, cell-4, 4, true);
+  ctx.fillStyle = "#0A1208";
+  ctx.font = `bold ${Math.max(10,cell*0.5)}px Consolas`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("S", sx+cell/2, sy+cell/2);
+
+  /* --- 5. 出口 E（发光霓虹方块） --- */
+  const ex = exit.x*cell, ey = exit.y*cell;
+  // 外发光
+  ctx.save();
+  ctx.shadowColor = "#8FD060"; ctx.shadowBlur = 14;
+  ctx.fillStyle = "#6BB045";
+  roundRect(ctx, ex+2, ey+2, cell-4, cell-4, 4, true);
+  ctx.restore();
+  // 脉动高光
+  const pulse = 0.6 + 0.4*Math.sin(moveAnim.t*2);
+  ctx.fillStyle = `rgba(181,232,144,${pulse*0.55})`;
+  roundRect(ctx, ex+4, ey+4, cell-8, cell-8, 3, true);
+  ctx.fillStyle = "#0A1208";
+  ctx.fillText("E", ex+cell/2, ey+cell/2);
+
+  /* --- 6. 可爱小虫子（多段圆润关节 + 大眼 + 腮红 + 触角 + squash&stretch + 身体波浪） --- */
+  drawWorm(ctx, cell);
+
+  if (moveAnim.squashFrames > 0) {
+    moveAnim.squashFrames--;
+  }
+}
+
+function drawWorm(ctx, cell) {
+  const cx = worm.x*cell + cell/2;
+  const cy = worm.y*cell + cell/2;
+
+  // squash & stretch 参数
+  let sx = 1, sy = 1;
+  if (moveAnim.squashFrames > 0) {
+    // 12 帧：前半段缩短(压扁)，后半段拉长(弹性)
+    const f = moveAnim.squashFrames / 12;
+    const phase = f > 0.5 ? (1 - f)/0.5 : -(0.5 - f)/0.5;  // -1..1
+    // phase: -1 = 最短(压扁), +1 = 最长(伸长)
+    sx = 1 - phase * 0.22;  // 宽度变化 ±22%
+    sy = 1 + phase * 0.22;  // 高度变化
+  }
+
+  const rHead = cell*0.32;
+  const rSeg  = cell*0.22;
+  const segDist = cell*0.44;  // 关节间距（略小于2*rSeg，轻微重叠但不挤）
+  const nSegs = 4;
+  const headAngle = moveAnim.lastDir === 3 ? 0 :     // 右 → 朝右
+                    moveAnim.lastDir === 2 ? Math.PI : // 左 → 朝左
+                    moveAnim.lastDir === 1 ? Math.PI/2 :
+                    moveAnim.lastDir === 0 ? -Math.PI/2 : 0;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(sx, sy);
+  ctx.rotate(headAngle);
+
+  // 身体关节（4 段圆润小球，身体波浪让每段上下起伏）
+  for (let i = 0; i < nSegs; i++) {
+    const t = moveAnim.t;
+    const wave = Math.sin(t*3 - i*0.9) * rSeg * 0.35;  // 波浪 Y 偏移
+    const segX = -(i+1) * segDist;  // 从头部往尾部排
+    const segY = wave;
+    ctx.beginPath();
+    ctx.arc(segX, segY, rSeg, 0, Math.PI*2);
+    ctx.fillStyle = i === 0 ? "#6BB045" : "#5AA03A";  // 最靠近头的那段稍亮
+    ctx.fill();
+    ctx.strokeStyle = "#14200E"; ctx.lineWidth = 1.2;
+    ctx.stroke();
+    // 顶部高光
+    ctx.beginPath();
+    ctx.arc(segX - rSeg*0.25, segY - rSeg*0.35, rSeg*0.35, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(230,250,200,.35)";
+    ctx.fill();
+  }
+
+  // 头部（圆润稍大 + 发光 + 触角 + 大眼 + 腮红 + 微笑）
+  // 外层发光
+  ctx.save();
+  ctx.shadowColor = "#8FD060"; ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(0, 0, rHead, 0, Math.PI*2);
+  ctx.fillStyle = "#8FD060";
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = "#14200E"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(0, 0, rHead, 0, Math.PI*2); ctx.stroke();
+
+  // 头部高光
+  ctx.beginPath();
+  ctx.arc(-rHead*0.3, -rHead*0.35, rHead*0.45, 0, Math.PI*2);
+  ctx.fillStyle = "rgba(230,250,200,.35)";
+  ctx.fill();
+
+  // 两根触角（天线宝宝风）
+  ctx.strokeStyle = "#14200E"; ctx.lineWidth = 1.8; ctx.lineCap = "round";
+  const antennaSwing = Math.sin(moveAnim.t*4) * 0.2;
+  ctx.beginPath();
+  ctx.moveTo(-rHead*0.3, -rHead*0.7);
+  ctx.quadraticCurveTo(-rHead*0.5, -rHead*1.15, -rHead*0.4 + antennaSwing*5, -rHead*1.45);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo( rHead*0.3, -rHead*0.7);
+  ctx.quadraticCurveTo( rHead*0.5, -rHead*1.15,  rHead*0.4 - antennaSwing*5, -rHead*1.45);
+  ctx.stroke();
+  // 触角尖端小球
+  ctx.fillStyle = "#14200E";
+  ctx.beginPath(); ctx.arc(-rHead*0.4 + antennaSwing*5, -rHead*1.45, 2.4, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc( rHead*0.4 - antennaSwing*5, -rHead*1.45, 2.4, 0, Math.PI*2); ctx.fill();
+
+  // 眼睛：白眶 + 深豆绿瞳孔 + 白色高光
+  const eyeY = -rHead*0.12;
+  const eyeSep = rHead*0.42;
+  const eyeR = rHead*0.26;
+  // 眼白
+  ctx.fillStyle = "#FAFCF8";
+  ctx.beginPath(); ctx.arc(-eyeSep, eyeY, eyeR, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc( eyeSep, eyeY, eyeR, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = "#14200E"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(-eyeSep, eyeY, eyeR, 0, Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.arc( eyeSep, eyeY, eyeR, 0, Math.PI*2); ctx.stroke();
+  // 瞳孔（深豆绿 + 微小的游动偏移）
+  const pupilOffset = Math.sin(moveAnim.t*1.5) * 1.2;
+  ctx.fillStyle = "#14200E";
+  ctx.beginPath(); ctx.arc(-eyeSep + pupilOffset, eyeY, eyeR*0.55, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc( eyeSep + pupilOffset, eyeY, eyeR*0.55, 0, Math.PI*2); ctx.fill();
+  // 瞳孔高光（小白圆）
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(-eyeSep + pupilOffset - 1.5, eyeY - 1.5, eyeR*0.25, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc( eyeSep + pupilOffset - 1.5, eyeY - 1.5, eyeR*0.25, 0, Math.PI*2); ctx.fill();
+
+  // 腮红（粉色椭圆，低不透明度）
+  ctx.fillStyle = "rgba(210,140,140,.55)";
+  ctx.beginPath(); ctx.ellipse(-rHead*0.55, rHead*0.25, rHead*0.22, rHead*0.14, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse( rHead*0.55, rHead*0.25, rHead*0.22, rHead*0.14, 0, 0, Math.PI*2); ctx.fill();
+
+  // 微笑嘴（短弧线）
+  ctx.strokeStyle = "#14200E"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(0, rHead*0.28, rHead*0.22, 0.15*Math.PI, 0.85*Math.PI);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function roundRect(ctx,x,y,w,h,r,fill){
+  ctx.beginPath(); ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
+  ctx.closePath(); if(fill) ctx.fill();
+}
+
+/* ============================================================
+   三、状态 / 阶段切换
+   ============================================================ */
+let currentPhase = 'prepare';
+function enterPhase(p) {
+  // 任何阶段切换前，先把进行中的采集干净地停掉
+  stopCollect();
+
+  currentPhase = p;
+  document.querySelectorAll('.phase').forEach(el=>el.classList.remove('active'));
+  document.getElementById('phase-'+p).classList.add('active');
+  document.getElementById('step1').classList.toggle('active', p==='prepare');
+  document.getElementById('step2').classList.toggle('active', p==='collect');
+  document.getElementById('step3').classList.toggle('active', p==='test');
+  if (p==='collect' || p==='test') {
+    if (!maze) { alert("⚠ 请先在阶段①准备好迷宫！"); enterPhase('prepare'); return; }
+  }
+  if (p==='test') {
+    if (!net || !trainedEpochs) { alert("⚠ 请先在阶段②训练好模型！"); enterPhase('collect'); return; }
+  }
+}
+
+/* ============================================================
+   四、训练数据采集
+   ============================================================ */
+let dataset = [];   // [{input:[...], label:[0,1,0,0], dir:0}]
+let collecting = false;
+let _collectListenerBound = false;   // 标志：collectKey 监听器是否当前绑着
+const DIR = [[0,-1],[0,1],[-1,0],[1,0]];  // U D L R
+
+/** 统一的"停止采集、清理监听器、恢复按钮"函数。
+ *  在任何需要结束采集的地方都调用这一处，避免状态分散。 */
+function stopCollect() {
+  if (_collectListenerBound) {
+    window.removeEventListener("keydown", collectKey);
+    _collectListenerBound = false;
+  }
+  collecting = false;
+  // 恢复按钮：重新变成"开始新一轮"的可点击状态
+  const btn = document.getElementById("btnStartCollect");
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "▶ 开始新一轮采集";
+  }
+  // 停止渲染循环（如果虫子静止了也让动画 loop 继续——舞台上还有其他动画如出口脉动）
+  // 注意：don't stopAnimLoop()，迷宫舞台还在用动画
+}
+
+function stateToInput(x, y) {
+  const n = maze.length;
+  const can  = [0,0,0,0];
+  for (let i=0;i<4;i++) {
+    const nx=x+DIR[i][0], ny=y+DIR[i][1];
+    if (nx>=0 && ny>=0 && nx<n && ny<n && maze[ny][nx]===0) can[i]=1;
+  }
+  const scale = n;
+  const dx = (exit.x - x)/scale;  // -1..1 approx
+  const dy = (exit.y - y)/scale;
+  const v  = visited[y][x] ? 1 : 0;
+  return [...can, dx, dy, v];
+}
+
+function startCollect() {
+  if (!maze) { alert("先生成迷宫"); return; }
+
+  // Safety net：确保上一轮彻底停干净，避免监听器累积
+  stopCollect();
+
+  worm = {x:start.x, y:start.y};
+  visited = Array.from({length:maze.length}, ()=>Array(maze.length).fill(0));
+  visited[worm.y][worm.x] = 1;
+  trainPath = [{...worm}];
+
+  collecting = true;
+  window.addEventListener("keydown", collectKey, {passive:false});
+  _collectListenerBound = true;
+
+  log("🎮 开始采集！用方向键 ↑↓←→ 或 WASD 移动小线虫。到达出口自动完成本轮。", 'good');
+  const btn = document.getElementById("btnStartCollect");
+  btn.disabled = true;
+  btn.textContent = "⏸ 采集中...（到出口自动完成）";
+
+  drawMaze();
+  updateStats();
+  startAnimLoop();
+}
+
+function resetCollect() {
+  if (!maze) return;
+  worm = {x:start.x, y:start.y};
+  visited = Array.from({length:maze.length}, ()=>Array(maze.length).fill(0));
+  visited[worm.y][worm.x] = 1;
+  trainPath = [{...worm}];
+  // 重置时停掉上一轮
+  stopCollect();
+  drawMaze(); updateStats();
+}
+
+function collectKey(e) {
+  if (!collecting) return;
+  const map = { ArrowUp:0, ArrowDown:1, ArrowLeft:2, ArrowRight:3,
+                w:0, s:1, a:2, d:4, W:0, S:1, A:2, D:3 };
+  const d = map[e.key]; if (d===undefined) return;
+  e.preventDefault();
+  const {x,y} = worm;
+  const [dx,dy] = DIR[d];
+  const nx = x+dx, ny = y+dy;
+  const n = maze.length;
+  if (nx<0||ny<0||nx>=n||ny>=n||maze[ny][nx]===1) return;
+
+  // 记录当前位置 → 应该往哪走
+  const input = stateToInput(x, y);
+  const label = [0,0,0,0]; label[d] = 1;
+  dataset.push({input, label, dir:d});
+
+  worm = {x:nx, y:ny};
+  visited[ny][nx] = 1;
+  trainPath.push({x:nx,y:ny});
+  triggerMoveAnim(d);
+  drawMaze(); updateStats();
+
+  if (nx===exit.x && ny===exit.y) {
+    log(`🎉 到达出口！本轮 ${trainPath.length-1} 步，累计样本 ${dataset.length}`, 'good');
+    // 到达出口 → 干净地停止本轮
+    stopCollect();
+    log("💡 可以再次点「开始新一轮采集」继续采集更多样本，或去训练吧！", 'good');
+  }
+}
+
+function showFinishBtn(show) { /* 保留兼容，实际已废弃（stopCollect 里处理） */ }
+
+function updateStats() {
+  if (!maze) return;
+  const n = maze.length;
+  document.getElementById("mazeStats").textContent =
+    `尺寸：${n}×${n}  起点：(${start.x},${start.y})  出口：(${exit.x},${exit.y})`;
+  document.getElementById("sampleCount").textContent = `已采集样本：${dataset.length}`;
+  document.getElementById("pathLen").textContent = `本轮步数：${Math.max(0,trainPath.length-1)}`;
+}
+
+/* ============================================================
+   五、三层 MLP：前向 / softmax / 交叉熵 / 反向传播
+   ============================================================ */
+let net = null;        // {W1,b1,W2,b2}
+let trainedEpochs = 0;
+let lossHistory = [];
+let training = false;
+
+function initNet(inSize, hidSize, outSize) {
+  const W1 = []; for (let i=0;i<hidSize;i++) { W1.push(Array.from({length:inSize}, ()=> randn()*0.5 )); }
+  const b1 = Array.from({length:hidSize}, ()=>0);
+  const W2 = []; for (let i=0;i<outSize;i++) { W2.push(Array.from({length:hidSize}, ()=> randn()*0.5 )); }
+  const b2 = Array.from({length:outSize}, ()=>0);
+  return {W1,b1,W2,b2};
+}
+function randn() {  // Box-Muller
+  let u=0,v=0; while(u===0) u=Math.random(); while(v===0) v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+function relu(z){ return z>0?z:0; }
+function drelu(z){ return z>0?1:0; }
+
+function forward(net, x) {
+  // h = relu(W1 x + b1), p = softmax(W2 h + b2)
+  const {W1,b1,W2,b2} = net;
+  const h = [];
+  for (let i=0;i<W1.length;i++) {
+    let s = b1[i];
+    for (let j=0;j<x.length;j++) s += W1[i][j]*x[j];
+    h.push(relu(s));
+  }
+  const z = [];
+  for (let i=0;i<W2.length;i++) {
+    let s = b2[i];
+    for (let j=0;j<h.length;j++) s += W2[i][j]*h[j];
+    z.push(s);
+  }
+  // softmax
+  const m = Math.max(...z);
+  const e = z.map(v=>Math.exp(v-m));
+  const sum = e.reduce((a,b)=>a+b,0);
+  const p = e.map(v=>v/sum);
+  return {h, p, z};
+}
+
+function trainStep(net, batch, lr) {
+  const {W1,b1,W2,b2} = net;
+  const inSize = W1[0].length, hidSize = W1.length, outSize = W2.length;
+  const dW1 = Array.from({length:hidSize}, ()=>Array(inSize).fill(0));
+  const db1 = Array(hidSize).fill(0);
+  const dW2 = Array.from({length:outSize}, ()=>Array(hidSize).fill(0));
+  const db2 = Array(outSize).fill(0);
+  let loss = 0, correct = 0;
+
+  for (const sample of batch) {
+    const {h, p} = forward(net, sample.input);
+    // cross-entropy
+    const labelIdx = sample.label.indexOf(1);
+    loss += -Math.log(p[labelIdx] + 1e-12);
+    if (p.indexOf(Math.max(...p)) === labelIdx) correct++;
+
+    // dL/dz2 = p - y
+    const dz2 = p.map((v,i)=> v - sample.label[i]);
+    for (let i=0;i<outSize;i++) {
+      for (let j=0;j<hidSize;j++) dW2[i][j] += dz2[i]*h[j];
+      db2[i] += dz2[i];
+    }
+    // dh = W2^T dz2  (pointwise * relu'(z1))
+    const dh = Array(hidSize).fill(0);
+    for (let j=0;j<hidSize;j++) {
+      let s = 0;
+      for (let i=0;i<outSize;i++) s += W2[i][j]*dz2[i];
+      dh[j] = s * drelu(h[j]);
+    }
+    for (let j=0;j<hidSize;j++) {
+      for (let i=0;i<inSize;i++) dW1[j][i] += dh[j]*sample.input[i];
+      db1[j] += dh[j];
+    }
+  }
+  const n = batch.length;
+  // apply
+  for (let i=0;i<hidSize;i++) for (let j=0;j<inSize;j++) W1[i][j] -= lr * dW1[i][j]/n;
+  for (let j=0;j<hidSize;j++) b1[j] -= lr * db1[j]/n;
+  for (let i=0;i<outSize;i++) for (let j=0;j<hidSize;j++) W2[i][j] -= lr * dW2[i][j]/n;
+  for (let i=0;i<outSize;i++) b2[i] -= lr * db2[i]/n;
+
+  return {loss: loss/n, acc: correct/n};
+}
+
+/* ============================================================
+   六、训练循环（分 epoch，yield 给浏览器绘制）
+   ============================================================ */
+async function startTrain() {
+  if (dataset.length < 4) { alert("⚠ 样本太少！至少采集 4 组再训练"); return; }
+  const hid = clampInt(parseInt(document.getElementById("hiddenSize").value)||3, 1, 20);
+  net = initNet(7, hid, 4);
+  trainedEpochs = 0;
+  lossHistory = [];
+  training = true;
+  document.getElementById("btnTrain").disabled = true;
+  document.getElementById("btnStopTrain").disabled = false;
+  log(`🧠 开始训练！结构 7→${hid}→4，样本 ${dataset.length}`, 'good');
+
+  const lr = 0.2;
+  const batchSize = Math.min(32, dataset.length);
+  const epochs = 2000;
+  const updateEvery = 10;  // 每多少 epoch 更新 UI
+
+  for (let ep=1; ep<=epochs; ep++) {
+    if (!training) { log("⏹ 手动停止训练", 'bad'); break; }
+    // 打乱
+    const idx = shuffle(dataset.map((_,i)=>i));
+    let lossSum=0, accSum=0, batches=0;
+    for (let b=0; b<dataset.length; b+=batchSize) {
+      const batch = idx.slice(b, b+batchSize).map(i=>dataset[i]);
+      const {loss, acc} = trainStep(net, batch, lr);
+      lossSum += loss; accSum += acc; batches++;
+    }
+    const meanLoss = lossSum/batches, meanAcc = accSum/batches;
+    trainedEpochs = ep;
+    if (ep % updateEvery === 0) {
+      lossHistory.push(meanLoss);
+      document.getElementById("lossPill").textContent = `Loss：${meanLoss.toFixed(4)}`;
+      document.getElementById("accPill").textContent = `准确率：${(meanAcc*100).toFixed(1)}%`;
+      document.getElementById("epochPill").textContent = `Epoch：${ep}`;
+      document.getElementById("trainProgress").style.width = Math.min(100, ep/epochs*100) + "%";
+      drawLoss();
+      await new Promise(r => setTimeout(r, 0)); // 让出 UI
+    }
+  }
+  training = false;
+  document.getElementById("btnTrain").disabled = false;
+  document.getElementById("btnStopTrain").disabled = true;
+  log(`✅ 训练完成！Epoch=${trainedEpochs}  最终 Loss=${lossHistory[lossHistory.length-1]?.toFixed(4)||'—'}`, 'good');
+}
+function stopTrain(){ training=false; }
+
+function drawLoss() {
+  const cvs = document.getElementById("lossChart");
+  const ctx = cvs.getContext("2d");
+  const W = cvs.width, H = cvs.height;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = "#C9D4BA"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i=1;i<4;i++) { ctx.moveTo(0, H*i/4); ctx.lineTo(W, H*i/4); }
+  ctx.stroke();
+  if (lossHistory.length < 2) return;
+  const maxL = Math.max(...lossHistory, 0.1);
+  ctx.strokeStyle = "#3A5230"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  lossHistory.forEach((v,i) => {
+    const x = (i/(lossHistory.length-1))*(W-10)+5;
+    const y = H - (v/maxL)*(H-10) - 5;
+    if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+
+/* ============================================================
+   七、模型测试
+   ============================================================ */
+let testRunning = false;
+
+function genTestMaze() {
+  // 严格按照用户当前设定的尺寸生成测试迷宫（不擅自放大/缩小）
+  // 先把 mazeSize 输入框对齐到当前实际迷宫尺寸，保证训练和测试用相同 size
+  document.getElementById("mazeSize").value = maze.length;
+  genMaze();  // genMaze 内部会再读一次输入框，确保一致
+  log(`🧪 已生成新 ${maze.length}×${maze.length} 迷宫用于 AI 测试`, 'good');
+}
+
+async function runTest() {
+  if (!net) { alert("请先训练模型"); return; }
+  worm = {x: start.x, y: start.y};
+  visited = Array.from({length:maze.length},()=>Array(maze.length).fill(0));
+  visited[worm.y][worm.x] = 1;
+  testRunning = true;
+  document.getElementById("btnRunTest").disabled = true;
+  document.getElementById("btnStopTest").disabled = false;
+  document.getElementById("testLog").innerHTML = "";
+  document.getElementById("testResult").className = "pill";
+  document.getElementById("testResult").textContent = "跑起来了...";
+
+  const maxSteps = maze.length * maze.length * 2;
+  let step = 0;
+  while (testRunning && step < maxSteps) {
+    const x = worm.x, y = worm.y;
+    const input = stateToInput(x, y);
+    const {p} = forward(net, input);
+
+    // 更新方向指示
+    document.getElementById("pU").textContent = (p[0]*100).toFixed(0)+"%";
+    document.getElementById("pD").textContent = (p[1]*100).toFixed(0)+"%";
+    document.getElementById("pL").textContent = (p[2]*100).toFixed(0)+"%";
+    document.getElementById("pR").textContent = (p[3]*100).toFixed(0)+"%";
+    ["U","D","L","R"].forEach((k,i)=>{
+      document.getElementById("p"+k).parentElement.classList.toggle("best", i===p.indexOf(Math.max(...p)));
+    });
+
+    // 选概率最高且能走的方向（贪心，不能走的降级）
+    let order = [0,1,2,3].sort((a,b)=>p[b]-p[a]);
+    let chosen = -1;
+    for (const d of order) {
+      const nx=x+DIR[d][0], ny=y+DIR[d][1];
+      const n=maze.length;
+      if (nx>=0 && ny>=0 && nx<n && ny<n && maze[ny][nx]===0) { chosen=d; break; }
+    }
+    if (chosen === -1) {
+      // 死胡同！随便一个方向
+      chosen = order[0];
+    }
+    const nx = x+DIR[chosen][0], ny = y+DIR[chosen][1];
+    worm = {x:nx, y:ny};
+    visited[ny][nx] = 1;
+    step++;
+
+    triggerMoveAnim(chosen);
+    drawMaze();
+    document.getElementById("testStep").textContent = `步数：${step}`;
+
+    if (nx===exit.x && ny===exit.y) {
+      document.getElementById("testResult").className = "pill ok";
+      document.getElementById("testResult").textContent = `🏆 通关！${step} 步`;
+      logTest(`✅ 第 ${step} 步到达出口！`);
+      break;
+    }
+    if (step >= maxSteps) {
+      document.getElementById("testResult").className = "pill warn";
+      document.getElementById("testResult").textContent = "💀 走太久了（可能死循环）";
+      logTest(`❌ 超过 ${maxSteps} 步未完成`);
+    }
+    await new Promise(r=>setTimeout(r, 120));
+  }
+  testRunning = false;
+  document.getElementById("btnRunTest").disabled = false;
+  document.getElementById("btnStopTest").disabled = true;
+}
+function stopTest(){ testRunning=false; }
+
+function logTest(msg){
+  const box = document.getElementById("testLog");
+  const div = document.createElement("div");
+  div.className = "row"; div.textContent = msg;
+  box.appendChild(div); box.scrollTop = box.scrollHeight;
+}
+
+/* ============================================================
+   八、工具
+   ============================================================ */
+function clampInt(v, lo, hi){ return Math.max(lo, Math.min(hi, v|0)); }
+function shuffle(arr){
+  for (let i=arr.length-1;i>0;i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]] = [arr[j],arr[i]];
+  }
+  return arr;
+}
+function log(msg, cls){
+  const box = document.getElementById("mainLog");
+  const div = document.createElement("div");
+  div.className = "row " + (cls||"");
+  div.textContent = msg;
+  box.appendChild(div); box.scrollTop = box.scrollHeight;
+}
+
+/* 初始：生成一张默认迷宫 */
+genMaze();
+
+/* 兜底：页面关闭前确保监听器全部清理 */
+window.addEventListener("beforeunload", () => stopCollect());
+
+/* 兜底：按 ESC 或阶段①按钮时强制停止采集（用户可能不知道怎么停） */
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && collecting) {
+    e.preventDefault();
+    stopCollect();
+    log("🛑 已停止本次采集（按 ESC 停止）", 'good');
+  }
+});
+</script>
+</body>
+</html>

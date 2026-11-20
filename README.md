@@ -23,6 +23,10 @@
 - 第二学期资料请使用独立目录，避免覆盖第一学期：
   - 第 N 课课件：`assets/pdf/class_N_A.pdf`
   - 第 N 课照片：`teachers/class_A/{课次教师}/pic-01.webp`（如第 2 课使用 `2Sun`）
+- 学生作品统一在 `students/` 下按学期和课次存放，并在 `assets/js/student-works-data.js` 中维护：
+  - `html`：可直接在线运行的互动网页；设置 `featured: true` 后会出现在重点作品预览区
+  - `archive`：ZIP、RAR 等项目源码包
+  - `video`：作品运行演示
 - 网址会使用 `?term=2026-spring` 或 `?term=2026-fall` 记录当前学期，浏览器也会记住上次选择。
 - 项目中尚未记录精确的上课起止钟点，因此当前显示“每周三下午”。确认具体时间后，只需修改 `data-semester-2.js` 中的 `timeLabel`。
 - 页面视觉统一在 `assets/css/premium.css` 中调整；基础组件与功能样式继续保留在 `assets/css/styles.css`，便于后续只改配色、留白和版式而不影响课程功能。
@@ -40,3 +44,4 @@
 - 课程安排：`schedule.html`
 - 老师页面：`teachers/An.html`、`teachers/Bu.html` 等（由教师卡片和课表自动跳转）
 - 资料下载：`downloads.html`（密码与加密内容通过本地配置及生成脚本维护）
+- 学生作品示范：`students.html`（互动预览与全部作品档案）
