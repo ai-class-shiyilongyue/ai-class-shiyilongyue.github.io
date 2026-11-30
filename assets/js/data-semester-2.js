@@ -56,7 +56,7 @@
     // 教师资料沿用第一学期，后续无需重复维护个人简介。
     teachers: firstSemesterSource.teachers,
 
-    // 停课日期：2026-09-30、2026-10-14、2026-11-04、2026-11-11。
+    // 停课日期：2026-09-30、2026-10-14、2026-11-04、2026-11-11、2027-01-13。
     // 调课安排：原定 2026-10-07 的第 5 课调整至 2026-10-10。
     lessons: [
       {
@@ -224,10 +224,20 @@
         lessonId: "s2-09",
         date: "2026-11-25",
         teacherId: "Dai",
-        title: "机器学习初探之回归：十一特别侦探队",
-        summary: "决策树算法原理与编程实现；其他机器学习算法简介",
-        gallery: [],
-        materials: [],
+        title: "AI 怎样从数据中学习——发现植物分类的秘密",
+        summary: "观察叶片特征，构建训练集和测试集，编写决策树网页并验证植物分类结果。",
+        gallery: [
+          "teachers/class_A/9Dai/pic-01.webp", "teachers/class_A/9Dai/pic-02.webp", "teachers/class_A/9Dai/pic-03.webp",
+          "teachers/class_A/9Dai/pic-04.webp", "teachers/class_A/9Dai/pic-05.webp", "teachers/class_A/9Dai/pic-06.webp",
+          "teachers/class_A/9Dai/pic-07.webp", "teachers/class_A/9Dai/pic-08.webp", "teachers/class_A/9Dai/pic-09.webp",
+          "teachers/class_A/9Dai/pic-10.webp", "teachers/class_A/9Dai/pic-11.webp", "teachers/class_A/9Dai/pic-12.webp",
+          "teachers/class_A/9Dai/pic-13.webp", "teachers/class_A/9Dai/pic-14.webp", "teachers/class_A/9Dai/pic-15.webp",
+          "teachers/class_A/9Dai/pic-16.webp", "teachers/class_A/9Dai/pic-17.webp", "teachers/class_A/9Dai/pic-18.webp",
+          "teachers/class_A/9Dai/pic-19.webp", "teachers/class_A/9Dai/pic-20.webp", "teachers/class_A/9Dai/pic-21.webp",
+        ],
+        materials: [
+          { label: "PDF", url: "assets/pdf/class_9_A.pdf", note: "演示文档" },
+        ],
       },
       {
         week: 10,
@@ -283,16 +293,6 @@
         week: 15,
         lessonId: "s2-15",
         date: "2027-01-06",
-        teacherId: null,
-        title: "待定",
-        summary: "待定",
-        gallery: [],
-        materials: [],
-      },
-      {
-        week: 16,
-        lessonId: "s2-16",
-        date: "2027-01-13",
         teacherId: null,
         title: "待定",
         summary: "待定",
