@@ -244,8 +244,8 @@
         lessonId: "s2-10",
         date: "2026-12-02",
         teacherId: "Xing",
-        title: "计算机如何认识图像：深度学习与图像识别",
-        summary: "卷积神经网络（CNN）原理与结构；使用pytorch实现基于CNN的手写数字识别；模型对比分析",
+        title: "强化学习——小线虫如何学会“自己找路”",
+        summary: "从迷雾迷宫入手，理解智能体如何通过试错与奖励学习策略。用 Q-learning 训练小线虫寻找出口，观察奖励、学习率和折扣因子如何影响寻路结果。",
         gallery: [
           "teachers/class_A/10Xing/pic-01.webp", "teachers/class_A/10Xing/pic-02.webp", "teachers/class_A/10Xing/pic-03.webp",
           "teachers/class_A/10Xing/pic-04.webp", "teachers/class_A/10Xing/pic-05.webp", "teachers/class_A/10Xing/pic-06.webp",
