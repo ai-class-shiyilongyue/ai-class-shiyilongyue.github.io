@@ -246,8 +246,17 @@
         teacherId: "Xing",
         title: "计算机如何认识图像：深度学习与图像识别",
         summary: "卷积神经网络（CNN）原理与结构；使用pytorch实现基于CNN的手写数字识别；模型对比分析",
-        gallery: [],
-        materials: [],
+        gallery: [
+          "teachers/class_A/10Xing/pic-01.webp", "teachers/class_A/10Xing/pic-02.webp", "teachers/class_A/10Xing/pic-03.webp",
+          "teachers/class_A/10Xing/pic-04.webp", "teachers/class_A/10Xing/pic-05.webp", "teachers/class_A/10Xing/pic-06.webp",
+          "teachers/class_A/10Xing/pic-07.webp", "teachers/class_A/10Xing/pic-08.webp", "teachers/class_A/10Xing/pic-09.webp",
+          "teachers/class_A/10Xing/pic-10.webp", "teachers/class_A/10Xing/pic-11.webp", "teachers/class_A/10Xing/pic-12.webp",
+          "teachers/class_A/10Xing/pic-13.webp", "teachers/class_A/10Xing/pic-14.webp", "teachers/class_A/10Xing/pic-15.webp",
+          "teachers/class_A/10Xing/pic-16.webp", "teachers/class_A/10Xing/pic-17.webp", "teachers/class_A/10Xing/pic-18.webp",
+        ],
+        materials: [
+          { label: "PDF", url: "assets/pdf/class_10_A.pdf", note: "强化学习：小线虫如何学会“自己找路”" },
+        ],
       },
       {
         week: 11,
